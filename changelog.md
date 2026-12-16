@@ -28,6 +28,22 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 
 <br>
 
+### RELEASE: [4.0.1](https://github.com/ahmadawais/github-stars-contributions/compare/4.0.0...4.0.1)
+
+![🐛 FIX:](https://img.shields.io/badge/-FIX-gray.svg?colorB=ff6347)
+
+> 🐛 Crash on Start - Fixed `ERR_MODULE_NOT_FOUND` on launch caused by the leftover GraphQL path importing `graphql-request`, which 4.0.0 no longer installs ([#3](https://github.com/ahmadawais/github-stars-contributions/pull/3)) <br>
+
+![‼️ BREAKING:](https://img.shields.io/badge/-BREAKING-gray.svg?colorB=ff6347)
+
+> ‼️ Legacy Flag - Removed `--legacy-graphql` from `gsc add`, since the GraphQL contributions API was retired on September 1, 2026 and the flag could no longer work <br>
+
+<br>
+
+[![hr](https://raw.githubusercontent.com/ahmadawais/stuff/master/images/git/hr.png)](/)
+
+<br>
+
 ### RELEASE: [4.0.0](https://github.com/ahmadawais/github-stars-contributions/compare/3.0.0...4.0.0)
 
 ![📦 NEW:](https://img.shields.io/badge/-NEW-gray.svg?colorB=3778FF)
