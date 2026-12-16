@@ -25,6 +25,5 @@ export interface AddOptions {
 	title?: string;
 	description?: string;
 	clientId?: string;
-	legacyGraphQL?: boolean;
 	interactive?: boolean;
 }

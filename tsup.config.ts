@@ -8,6 +8,5 @@ export default defineConfig({
 	sourcemap: true,
 	clean: true,
 	shims: true,
-	target: 'node18',
-	external: ['graphql-request']
+	target: 'node18'
 });

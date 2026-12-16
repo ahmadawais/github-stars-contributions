@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { add } from '../../commands/add.js';
-import { mockContributionsApi, mockGraphQLClient, mockConfig } from '../setup.js';
+import { mockContributionsApi, mockConfig } from '../setup.js';
 import * as clack from '@clack/prompts';
 
 vi.mock('../../utils/client.js', () => ({
-	restClient: vi.fn(async () => mockContributionsApi),
-	legacyGraphQLClient: vi.fn(async () => mockGraphQLClient)
+	restClient: vi.fn(async () => mockContributionsApi)
 }));
 
 vi.mock('../../utils/token.js', () => ({
@@ -30,12 +29,6 @@ describe('add command', () => {
 		mockConfig.get.mockReturnValue('mock-token');
 		mockContributionsApi.request.mockResolvedValue({
 			data: [{ id: 'test-id-123', title: 'Test Contribution' }]
-		});
-		mockGraphQLClient.request.mockResolvedValue({
-			createContribution: {
-				id: 'test-id-123',
-				title: 'Test Contribution'
-			}
 		});
 	});
 
@@ -105,30 +98,6 @@ describe('add command', () => {
 
 		consoleErrorSpy.mockRestore();
 		processExitSpy.mockRestore();
-	});
-
-	it('should use the legacy GraphQL API when the legacy flag is set', async () => {
-		const options = {
-			type: 'BLOGPOST',
-			date: '2024-01-15',
-			title: 'Test Post',
-			description: 'Test Description',
-			legacyGraphQL: true,
-			interactive: false
-		};
-
-		await add(options);
-
-		expect(mockGraphQLClient.request).toHaveBeenCalledWith(
-			expect.any(String),
-			expect.objectContaining({
-				type: 'BLOGPOST',
-				title: 'Test Post',
-				description: 'Test Description',
-				date: expect.any(String)
-			})
-		);
-		expect(mockContributionsApi.request).not.toHaveBeenCalled();
 	});
 
 	it('should require all fields in CLI mode', async () => {

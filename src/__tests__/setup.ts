@@ -1,9 +1,5 @@
 import { vi } from 'vitest';
 
-export const mockGraphQLClient = {
-	request: vi.fn()
-};
-
 export const mockConfig = {
 	get: vi.fn(),
 	set: vi.fn()
@@ -12,11 +8,6 @@ export const mockConfig = {
 export const mockContributionsApi = {
 	request: vi.fn()
 };
-
-vi.mock('graphql-request', () => ({
-	GraphQLClient: vi.fn(() => mockGraphQLClient),
-	gql: (strings: TemplateStringsArray) => strings[0]
-}));
 
 vi.mock('conf', () => ({
 	default: vi.fn(() => mockConfig)

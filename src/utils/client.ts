@@ -1,11 +1,9 @@
-import { GraphQLClient } from 'graphql-request';
 import { getToken } from './token.js';
 
 const REST_ENDPOINT = 'https://stars.github.com/api/contributions';
-const LEGACY_GRAPHQL_ENDPOINT = 'https://api-stars.github.com/';
 
 /**
- * REST contributions API client (recommended integration path).
+ * REST contributions API client.
  * Docs: https://stars.github.com/me/token/
  */
 export interface ContributionsApi {
@@ -41,17 +39,4 @@ export const restClient = async (): Promise<ContributionsApi> => {
 			return (await response.json()) as T;
 		}
 	};
-};
-
-/**
- * Legacy GraphQL contributions API client. Deprecated and will be removed on
- * September 1, 2026. Only used when the `--legacy-graphql` flag is passed so
- * existing integrations can keep working while they migrate.
- */
-export const legacyGraphQLClient = async (): Promise<GraphQLClient> => {
-	const token = await getToken();
-
-	return new GraphQLClient(LEGACY_GRAPHQL_ENDPOINT, {
-		headers: { authorization: `Bearer ${token}` }
-	});
 };
