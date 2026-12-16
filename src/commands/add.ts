@@ -1,8 +1,7 @@
 import * as clack from '@clack/prompts';
 import chalk from 'chalk';
 import ora from 'ora';
-import { gql } from 'graphql-request';
-import { restClient, legacyGraphQLClient } from '../utils/client.js';
+import { restClient } from '../utils/client.js';
 import { getISODate } from '../utils/date.js';
 import { fetchMetadata } from '../utils/fetch-metadata.js';
 import { banner } from '../utils/banner.js';
@@ -165,51 +164,6 @@ export const add = async (options: AddOptions) => {
 	};
 
 	const spinner = ora('Adding contribution...').start();
-
-	// The GraphQL API was removed on September 1, 2026. If the flag is somehow
-	// still passed after the sunset, fall back to the REST API.
-	const legacyGraphQLAvailable = new Date() < new Date('2026-09-01T00:00:00Z');
-
-	if (options.legacyGraphQL && legacyGraphQLAvailable) {
-		const client = await legacyGraphQLClient();
-
-		const query = gql`
-			mutation AddContribution(
-				$type: ContributionType!
-				$date: GraphQLDateTime!
-				$title: String!
-				$url: URL
-				$description: String!
-			) {
-				createContribution(
-					data: {
-						date: $date
-						url: $url
-						type: $type
-						title: $title
-						description: $description
-					}
-				) {
-					id
-					title
-				}
-			}
-		`;
-
-		const data = await client.request<{
-			createContribution: { id: string; title: string };
-		}>(query, payload);
-		spinner.succeed('Contribution added!');
-
-		if (isInteractive) {
-			clack.outro(
-				chalk.green(`✓ Added contribution! ID: ${data.createContribution.id}`)
-			);
-		} else {
-			console.log(chalk.green(`✓ Added contribution! ID: ${data.createContribution.id}`));
-		}
-		return;
-	}
 
 	const api = await restClient();
 

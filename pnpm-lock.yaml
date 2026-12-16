@@ -39,9 +39,6 @@ importers:
       '@types/node':
         specifier: ^20.10.6
         version: 20.19.25
-      graphql:
-        specifier: ^16.8.1
-        version: 16.12.0
       prettier:
         specifier: ^3.1.1
         version: 3.6.2
@@ -841,10 +838,6 @@ packages:
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
-
-  graphql@16.12.0:
-    resolution: {integrity: sha512-DKKrynuQRne0PNpEbzuEdHlYOMksHSUI8Zc9Unei5gTsMNA2/vMpoMz/yKba50pejK56qj98qM0SjYxAKi13gQ==}
-    engines: {node: ^12.22.0 || ^14.16.0 || ^16.0.0 || >=17.0.0}
 
   has-symbols@1.1.0:
     resolution: {integrity: sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==}
@@ -2142,8 +2135,6 @@ snapshots:
   get-stream@8.0.1: {}
 
   gopd@1.2.0: {}
-
-  graphql@16.12.0: {}
 
   has-symbols@1.1.0: {}
 

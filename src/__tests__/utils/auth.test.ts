@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { restClient, legacyGraphQLClient } from '../../utils/client.js';
+import { restClient } from '../../utils/client.js';
 
 vi.mock('../../utils/token.js', () => ({
 	getToken: vi.fn(async () => 'test-token-123')
@@ -52,10 +52,4 @@ describe('API clients', () => {
 		await expect(client.request('', {})).rejects.toThrow('Unauthorized');
 	});
 
-	it('should create a legacy GraphQL client with token', async () => {
-		const client = await legacyGraphQLClient();
-
-		expect(client).toBeDefined();
-		expect(client.request).toBeDefined();
-	});
 });
