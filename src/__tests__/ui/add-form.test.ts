@@ -221,6 +221,7 @@ describe('add form keys', () => {
 		const done = text(test);
 		expect(done).toContain('✔ Added on your GitHub Stars profile!');
 		expect(done).toContain('Added contribution! ID: n1');
+		expect(done).not.toContain('ready to submit');
 		expect(fits(test.screen(), 100)).toBe(true);
 		expect(onExit).not.toHaveBeenCalled();
 

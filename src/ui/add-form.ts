@@ -594,7 +594,10 @@ export const addFormApp = (options: AddFormOptions) => {
 								d
 							)
 						: ['enter next', 'tab/shift+tab move', 'ctrl+s submit', 'esc cancel'].join(d);
-		const right = state.toast || (count === 0 ? 'ready to submit' : `${count} to fix`);
+		const right =
+			state.phase === 'saving' || state.phase === 'done'
+				? ''
+				: state.toast || (count === 0 ? 'ready to submit' : `${count} to fix`);
 		const rightWidth = widthOf(right);
 		const room = columns - rightWidth - 4;
 		text(frame, 1, rows - 1, truncate(keys, Math.max(0, room), ellipsis), on(surface.raised, { fg: GH.muted }));
