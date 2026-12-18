@@ -28,7 +28,12 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 
 <br>
 
-### Unreleased
+### RELEASE: [5.0.0](https://github.com/ahmadawais/github-stars-contributions/compare/4.1.0...5.0.0)
+
+![‼️ BREAKING:](https://img.shields.io/badge/-BREAKING-gray.svg?colorB=ff6347)
+
+> ‼️ Full-Screen by Default - In a terminal, `gsc add`, `gsc list` and `gsc batch` open full-screen screens instead of one prompt at a time. Pass `--no-animation` (or set `GSC_NO_ANIMATION=1`) for the v4 prompts. Scripts are not affected: `-x`, `--json`, pipes and `CI` print exactly what 4.1.0 printed <br>
+> ‼️ Node.js 20+ - The interactive screens use `Array.prototype.toSorted`, which Node.js 18 does not have <br>
 
 ![📦 NEW:](https://img.shields.io/badge/-NEW-gray.svg?colorB=3778FF)
 
@@ -50,9 +55,13 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 > 👌 Boxes That Fit - Every box wraps its text by display width, so wide characters and emoji never push a border out of line: the list details, the stats panel (bars shrink instead of being cut), batch rows (the target column narrows), and the plain Description preview, which wraps to the terminal while piped output stays byte-identical <br>
 > 👌 Smaller Install - Removed `@clack/prompts`, `ora`, and the unused `i` dependency. tui is bundled into `dist`, so it adds no runtime dependencies <br>
 
+![📖 DOC:](https://img.shields.io/badge/-DOCS-gray.svg?colorB=978CD4)
+
+> 📖 Screenshots - The readme shows `gsc add`, `gsc list`, `gsc batch` and `gsc stats` as they look in a terminal <br>
+
 ![🤖 TEST:](https://img.shields.io/badge/-TESTS-gray.svg?colorB=ffa500)
 
-> 🤖 284 tests (was 100), covering animation gating (TTY, flags, env), the plain output of every non-interactive path, the tui prompts and their key handling, the add form (layout at 60, 100 and 140 columns with no overflow and aligned borders, keys, validation, confirm, save and cancel), the list browser, the batch progress view, and the stats panel. All API calls stay mocked <br>
+> 🤖 285 tests (was 100), covering animation gating (TTY, flags, env), the plain output of every non-interactive path, the tui prompts and their key handling, the add form (layout at 60, 100 and 140 columns with no overflow and aligned borders, keys, validation, confirm, save and cancel), the list browser, the batch progress view, and the stats panel. All API calls stay mocked <br>
 
 <br>
 
