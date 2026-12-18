@@ -49,7 +49,8 @@ export const stats = async (options: StatsOptions) => {
 	// Animate the panel when it fits on screen; otherwise print it.
 	if (rich && statsHeight(result, unicode) < (process.stdout.rows ?? 24) - 1) {
 		const { play } = await import('../ui/play.js');
-		await play(statsScene(result, unicode));
+		const { starDepth } = await import('../ui/star.js');
+		await play(statsScene(result, unicode, starDepth(process.env, unicode)));
 		return;
 	}
 

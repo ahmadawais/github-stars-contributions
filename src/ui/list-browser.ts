@@ -26,9 +26,8 @@ import {
 import type { Contribution } from '../types.js';
 import { isContributionType } from '../utils/contribution.js';
 import { byNewest, countsByType, countsByYear, dayOf, monthlyCounts } from '../utils/stats.js';
-import { GH, glyph, type Hex, surface, theme, typeMeta } from './palette.js';
+import { GH, glyph, type Hex, mix, surface, theme, typeMeta } from './palette.js';
 import { isNarrow, supportsUnicode } from './motion.js';
-import { mix } from './scenes.js';
 import { terminalInput } from './stdin.js';
 
 export interface BrowserOptions {

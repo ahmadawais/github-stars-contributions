@@ -91,3 +91,19 @@ export const glyph = (unicode: boolean) => ({
 	barEmpty: unicode ? '░' : '.',
 	spinner: unicode ? ['✶', '✸', '✹', '✺', '✹', '✷'] : ['-', '\\', '|', '/']
 });
+
+const rgb = (value: string) => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
+
+/** Mix two #rrggbb colours: 0 is `from`, 1 is `to`. */
+export const mix = (from: string, to: string, amount: number): Hex => {
+	const a = rgb(from);
+	const b = rgb(to);
+	const t = Math.min(1, Math.max(0, amount));
+	return `#${a
+		.map((v, i) =>
+			Math.round(v + (b[i] - v) * t)
+				.toString(16)
+				.padStart(2, '0')
+		)
+		.join('')}`;
+};

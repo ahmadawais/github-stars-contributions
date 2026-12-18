@@ -4,6 +4,7 @@
  */
 import { banner } from '../utils/banner.js';
 import { supportsUnicode } from './motion.js';
+import { starDepth } from './star.js';
 import { play } from './play.js';
 import { burstScene, introScene, showerScene } from './scenes.js';
 import { renderCard, type CardInput } from './card.js';
@@ -16,14 +17,19 @@ export const showIntro = async (rich: boolean) => {
 		banner();
 		return;
 	}
-	await play(introScene(columns(), supportsUnicode()));
+	const unicode = supportsUnicode();
+	await play(introScene(columns(), unicode, starDepth(process.env, unicode)));
 };
 
 /** A star burst (one contribution) or a star shower (a whole batch) around a success message. */
 export const celebrate = async (message: string, kind: 'burst' | 'shower', rich: boolean) => {
 	if (!rich) return;
 	const unicode = supportsUnicode();
-	await play(kind === 'burst' ? burstScene(message, unicode) : showerScene(message, unicode));
+	await play(
+		kind === 'burst'
+			? burstScene(message, unicode, starDepth(process.env, unicode), columns())
+			: showerScene(message, unicode)
+	);
 };
 
 /** Print the preview card of a contribution. */

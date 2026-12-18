@@ -7,6 +7,8 @@ import { drawBox, easeOut, type Frame, text, truncate, widthOf } from 'tui';
 import { dayOf, MONTHS, type Stats } from '../utils/stats.js';
 import { GH, glyph, type Hex, typeMeta } from './palette.js';
 import type { Scene } from './play.js';
+import { STAR_SMALL } from './star-art.js';
+import { drawStar, STAR_DONE, type StarDepth, starLook } from './star.js';
 
 export interface Segment {
 	text?: string;
@@ -147,11 +149,19 @@ export const statsLines = (stats: Stats, unicode: boolean): string[] => {
 /** Rows the rich panel needs, border included. */
 export const statsHeight = (stats: Stats, unicode: boolean) => statsRows(stats, unicode).length + 4;
 
+/** The panel shows the small logo in its top-right corner when it is this wide. */
+export const STATS_LOGO_WIDTH = 80;
+
 /** Draw the panel with the reveal at `progress` (0..1). */
-export const drawStats = (frame: Frame, stats: Stats, time: number, unicode: boolean) => {
+export const drawStats = (frame: Frame, stats: Stats, time: number, unicode: boolean, depth: StarDepth = 'plain') => {
 	const g = glyph(unicode);
 	const progress = easeOut(Math.min(1, time / STATS_MS));
-	const width = Math.min(frame.rect.columns, 72);
+	const logo =
+		unicode &&
+		depth !== 'plain' &&
+		frame.rect.columns >= STATS_LOGO_WIDTH &&
+		frame.rect.rows >= STAR_SMALL.rows + 2;
+	const width = Math.min(frame.rect.columns, logo ? STATS_LOGO_WIDTH : 72);
 	const title = `${g.star} GitHub Stars ${g.dot} ${stats.year.year} in review`;
 	const inner = drawBox(
 		frame.cells,
@@ -169,6 +179,17 @@ export const drawStats = (frame: Frame, stats: Stats, time: number, unicode: boo
 		text(frame, 2, 0, twinkle, { fg: GH.gold, bold: true });
 	}
 
+	// The logo sits in the top-right corner; rows beside it stop short of it.
+	const logoX = inner.x + inner.columns - STAR_SMALL.columns - 1;
+	if (logo)
+		drawStar(
+			frame,
+			logoX,
+			inner.y,
+			STAR_SMALL,
+			time >= STATS_MS ? STAR_DONE : starLook(time, 0, STATS_MS * 0.8),
+			depth
+		);
 	const rows = statsRows(stats, unicode);
 	// Rows arrive one after another; every row is complete when the reveal ends.
 	const stagger = Math.min(0.5 / Math.max(1, rows.length), 0.04);
@@ -188,8 +209,8 @@ export const drawStats = (frame: Frame, stats: Stats, time: number, unicode: boo
 	});
 };
 
-export const statsScene = (stats: Stats, unicode: boolean): Scene => ({
+export const statsScene = (stats: Stats, unicode: boolean, depth: StarDepth = 'plain'): Scene => ({
 	rows: statsHeight(stats, unicode),
 	duration: STATS_MS,
-	draw: (frame, time) => drawStats(frame, stats, time, unicode)
+	draw: (frame, time) => drawStats(frame, stats, time, unicode, depth)
 });

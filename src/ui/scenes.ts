@@ -1,12 +1,17 @@
 /**
- * GitHub Stars animations: the intro wordmark, a star burst and a star shower.
+ * GitHub Stars animations: the intro (the GitHub Stars logo and wordmark), a star burst and a
+ * star shower.
  *
- * Each scene is a pure function of (frame, time), so tests can draw any moment with
- * tui's `createTestApp`. Text, Unicode and colour only: no logo images.
+ * Each scene is a pure function of (frame, time), so tests can draw any moment with tui's
+ * `createTestApp`. The logo is precomputed terminal art (star-art.ts); no image ships.
  */
 import { easeOut, type Frame, text, widthOf } from 'tui';
-import { GH, glyph, type Hex } from './palette.js';
+import { GH, glyph, type Hex, mix } from './palette.js';
 import type { Scene } from './play.js';
+import { STAR_LARGE, STAR_SMALL, type StarArt } from './star-art.js';
+import { drawStar, STAR_DONE, type StarDepth, starLook } from './star.js';
+
+export { mix };
 
 /** The "GitHub Stars" wordmark, the same block letters as the static banner. */
 export const WORDMARK = ['▄▖▘▗ ▖▖  ▌   ▄▖▗', '▌ ▌▜▘▙▌▌▌▛▌  ▚ ▜▘▀▌▛▘▛▘', '▙▌▌▐▖▌▌▙▌▙▌  ▄▌▐▖█▌▌ ▄▌'];
@@ -15,7 +20,7 @@ export const WORDMARK_WIDTH = Math.max(...WORDMARK.map(line => [...line].length)
 export const TAGLINE = 'Contributions CLI';
 export const BYLINE = 'by Ahmad Awais';
 
-export const INTRO_MS = 1000;
+export const INTRO_MS = 1100;
 export const BURST_MS = 900;
 export const SHOWER_MS = 1100;
 
@@ -29,22 +34,6 @@ export const seeded = (seed: number) => () => {
 	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const hex = (value: string) => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
-
-/** Mix two #rrggbb colours. */
-export const mix = (from: string, to: string, amount: number): Hex => {
-	const a = hex(from);
-	const b = hex(to);
-	const t = clamp(amount);
-	return `#${a
-		.map((v, i) =>
-			Math.round(v + (b[i] - v) * t)
-				.toString(16)
-				.padStart(2, '0')
-		)
-		.join('')}`;
-};
-
 const STAR_COLORS: Hex[] = [GH.gold, GH.yellow, GH.purple, GH.blue, GH.green, GH.pink];
 
 /** Wordmark colour at a column: GitHub Stars purple to GitHub blue. */
@@ -52,15 +41,48 @@ const wordmarkColor = (column: number, width: number) => mix(GH.starsLight, GH.b
 
 // Intro
 
+/**
+ * - `large`: the 28×13 logo with the wordmark beside it (60+ columns).
+ * - `beside`: the 14×7 logo with the wordmark beside it (42–59 columns).
+ * - `under`: the 14×7 logo with the wordmark under it (26–41 columns).
+ * - `classic`: the wordmark and a ★ (no 256-colour or truecolor support).
+ * - `text`: one line, "★ GitHub Stars" (no Unicode, or very narrow).
+ */
+export type IntroKind = 'large' | 'beside' | 'under' | 'classic' | 'text';
+
 export interface IntroLayout {
-	compact: boolean;
+	kind: IntroKind;
 	rows: number;
+	/** The logo drawn, if any. */
+	art: StarArt | null;
+	/** Where the wordmark's top-left cell goes, and the tagline's row. */
+	wordmark: { x: number; y: number } | null;
+	tagline: { x: number; y: number; split: boolean };
 }
 
-/** The full wordmark needs ~34 columns and Unicode; otherwise a one-line title. */
-export const introLayout = (columns: number, unicode: boolean): IntroLayout => {
-	const compact = !unicode || columns < WORDMARK_WIDTH + 11;
-	return { compact, rows: compact ? 3 : 6 };
+export const introLayout = (columns: number, unicode: boolean, depth: StarDepth = 'plain'): IntroLayout => {
+	const art = depth === 'plain' || !unicode ? null : columns >= 60 ? STAR_LARGE : columns >= 26 ? STAR_SMALL : null;
+	if (art === STAR_LARGE) {
+		const x = 2 + art.columns + 4;
+		return { kind: 'large', rows: art.rows, art, wordmark: { x, y: 4 }, tagline: { x, y: 8, split: false } };
+	}
+	if (art && columns >= 2 + STAR_SMALL.columns + 3 + WORDMARK_WIDTH) {
+		const x = 2 + art.columns + 3;
+		return { kind: 'beside', rows: art.rows, art, wordmark: { x, y: 0 }, tagline: { x, y: 4, split: true } };
+	}
+	if (art) {
+		return {
+			kind: 'under',
+			rows: art.rows + 7,
+			art,
+			wordmark: { x: 2, y: art.rows + 1 },
+			tagline: { x: 2, y: art.rows + 5, split: true }
+		};
+	}
+	if (unicode && columns >= WORDMARK_WIDTH + 11) {
+		return { kind: 'classic', rows: 6, art: null, wordmark: { x: 2, y: 1 }, tagline: { x: 2, y: 5, split: false } };
+	}
+	return { kind: 'text', rows: 3, art: null, wordmark: null, tagline: { x: 17, y: 1, split: false } };
 };
 
 /** A star that grows from a dot, then settles. */
@@ -72,117 +94,167 @@ const growingStar = (unicode: boolean, time: number, start: number) => {
 	return steps[Math.min(step, steps.length - 1)] ?? g.star;
 };
 
-/** Draw the intro at `time` ms. At INTRO_MS it draws the frame that stays on screen. */
-export const drawIntro = (frame: Frame, time: number, unicode: boolean) => {
-	const layout = introLayout(frame.rect.columns, unicode);
-	const done = time >= INTRO_MS;
-	const g = glyph(unicode);
-	const x0 = 2;
-
-	if (layout.compact) {
-		const title = 'GitHub Stars';
-		const shown = done ? title.length : Math.ceil(clamp(time / 500) * title.length);
-		const star = done ? g.star : growingStar(unicode, time, 150) || ' ';
-		text(frame, x0, 1, star, { fg: GH.gold, bold: true });
-		const band = (time / 600) * (title.length + 6) - 3;
-		[...title.slice(0, shown)].forEach((char, i) => {
-			const shine = !done && Math.abs(i - band) < 1.5;
-			text(frame, x0 + 2 + i, 1, char, {
-				fg: shine ? ('#ffffff' as Hex) : wordmarkColor(i, title.length),
-				bold: true
-			});
-		});
-		drawTagline(frame, x0 + 2 + title.length + 1, 1, time, done, unicode);
-		return;
-	}
-
-	// Falling stars behind the wordmark.
-	if (!done) {
-		const random = seeded(7);
-		const width = Math.min(frame.rect.columns, WORDMARK_WIDTH + 14);
-		for (let i = 0; i < 9; i++) {
-			const x = Math.floor(random() * width);
-			const delay = random() * 450;
-			const speed = 90 + random() * 70;
-			const y = Math.floor((time - delay) / speed);
-			if (time < delay || y > 4) continue;
-			const char = y < 2 ? g.sparkles[1] : g.dot;
-			text(frame, x, y, char, { fg: mix(GH.gold, GH.muted, y / 4) });
-		}
-	}
-
-	// The wordmark sweeps in from the left with a shimmer band.
-	const reveal = done ? 1 : easeOut(clamp(time / 550));
+/** The wordmark sweeping in from the left, with a shimmer band while it moves. */
+const drawWordmark = (frame: Frame, x0: number, y0: number, time: number, start: number, done: boolean) => {
+	const reveal = done ? 1 : easeOut(clamp((time - start) / 450));
 	const visible = Math.ceil(reveal * WORDMARK_WIDTH);
-	const band = ((time - 150) / 600) * (WORDMARK_WIDTH + 8) - 4;
+	const band = ((time - start - 100) / 550) * (WORDMARK_WIDTH + 8) - 4;
 	WORDMARK.forEach((line, row) => {
 		[...line].forEach((char, column) => {
 			if (column >= visible || char === ' ') return;
 			const shine = !done && Math.abs(column - band) < 1.5;
-			text(frame, x0 + column, 1 + row, char, {
+			text(frame, x0 + column, y0 + row, char, {
 				fg: shine ? ('#ffffff' as Hex) : wordmarkColor(column, WORDMARK_WIDTH)
 			});
 		});
 	});
-
-	// A star twinkles in next to it.
-	const sx = x0 + WORDMARK_WIDTH + 3;
-	const star = done ? g.star : growingStar(unicode, time, 250);
-	if (star) text(frame, sx, 2, star, { fg: GH.gold, bold: true });
-	if (!done && time > 450) {
-		const twinkle = Math.floor(time / 120) % 2 === 0;
-		text(frame, twinkle ? sx - 2 : sx + 2, twinkle ? 1 : 3, g.sparkles[2], { fg: GH.yellow });
-		text(frame, twinkle ? sx + 2 : sx - 2, twinkle ? 3 : 1, g.dot, { fg: GH.muted });
-	}
-	if (done) {
-		text(frame, sx + 2, 1, g.sparkles[1], { fg: mix(GH.gold, GH.canvas, 0.35) });
-		text(frame, sx - 2, 3, g.dot, { fg: GH.muted });
-	}
-
-	drawTagline(frame, x0, 5, time, done, unicode);
 };
 
-/** "Contributions CLI · by Ahmad Awais", typed out. */
-const drawTagline = (frame: Frame, x: number, y: number, time: number, done: boolean, unicode: boolean) => {
-	const full = `${TAGLINE} ${glyph(unicode).dot} ${BYLINE}`;
-	const typed = done ? full.length : Math.floor(clamp((time - 400) / 450) * full.length);
+/** "Contributions CLI · by Ahmad Awais", typed out (on two lines when `split`). */
+const drawTagline = (
+	frame: Frame,
+	at: { x: number; y: number; split: boolean },
+	time: number,
+	start: number,
+	done: boolean,
+	unicode: boolean
+) => {
+	const tail = at.split ? BYLINE : ` ${glyph(unicode).dot} ${BYLINE}`;
+	const full = TAGLINE + tail;
+	const typed = done ? full.length : Math.floor(clamp((time - start) / 400) * full.length);
 	if (typed <= 0) return;
 	const head = full.slice(0, Math.min(typed, TAGLINE.length));
-	const tail = typed > TAGLINE.length ? full.slice(TAGLINE.length, typed) : '';
-	let end = text(frame, x, y, head, { fg: GH.bright, bold: true });
-	end = text(frame, end, y, tail, { fg: GH.muted });
-	if (!done && typed < full.length) text(frame, end, y, unicode ? '▌' : '_', { fg: GH.blue });
+	const rest = typed > TAGLINE.length ? full.slice(TAGLINE.length, typed) : '';
+	let end = text(frame, at.x, at.y, head, { fg: GH.bright, bold: true });
+	if (at.split && rest) end = text(frame, at.x, at.y + 1, rest, { fg: GH.muted });
+	else end = text(frame, end, at.y, rest, { fg: GH.muted });
+	if (!done && typed < full.length) {
+		text(frame, end, at.split && rest ? at.y + 1 : at.y, unicode ? '▌' : '_', { fg: GH.blue });
+	}
 };
 
-export const introScene = (columns: number, unicode: boolean): Scene => ({
-	rows: introLayout(columns, unicode).rows,
+/** Small ✦ · twinkles around a box, alternating while `time` moves; a quiet pair when done. */
+const drawTwinkles = (
+	frame: Frame,
+	box: { x: number; y: number; columns: number; rows: number },
+	time: number,
+	start: number,
+	done: boolean,
+	unicode: boolean
+) => {
+	const g = glyph(unicode);
+	const spots = [
+		[box.x + box.columns, box.y + 1],
+		[box.x - 1, box.y + Math.floor(box.rows * 0.35)],
+		[box.x + box.columns + 1, box.y + box.rows - 3],
+		[box.x + Math.floor(box.columns * 0.2), box.y],
+		[box.x + Math.floor(box.columns * 0.85), box.y + box.rows - 1]
+	];
+	if (done) {
+		text(frame, spots[0][0], spots[0][1], g.sparkles[1], { fg: mix(GH.gold, GH.canvas, 0.3) });
+		text(frame, spots[2][0], spots[2][1], g.dot, { fg: GH.muted });
+		return;
+	}
+	if (time < start) return;
+	spots.forEach(([x, y], i) => {
+		const phase = Math.floor((time - start) / 110 + i * 1.7) % 4;
+		if (phase === 3 || x < 0 || x >= frame.rect.columns) return;
+		const char = phase === 1 ? g.sparkles[1] : phase === 2 ? g.sparkles[2] : g.dot;
+		text(frame, x, y, char, { fg: phase === 1 ? GH.gold : GH.yellow });
+	});
+};
+
+/** Draw the intro at `time` ms. At INTRO_MS it draws the frame that stays on screen. */
+export const drawIntro = (frame: Frame, time: number, unicode: boolean, depth: StarDepth = 'plain') => {
+	const layout = introLayout(frame.rect.columns, unicode, depth);
+	const done = time >= INTRO_MS;
+	const g = glyph(unicode);
+
+	if (layout.art) {
+		// The logo: outline, fill, Octocat, shine (0–850 ms), with twinkles around it.
+		const look = done ? STAR_DONE : starLook(time, 0, 850);
+		drawStar(frame, 2, 0, layout.art, look, depth);
+		drawTwinkles(
+			frame,
+			{ x: 2, y: 0, columns: layout.art.columns, rows: layout.art.rows },
+			time,
+			350,
+			done,
+			unicode
+		);
+		drawWordmark(frame, layout.wordmark!.x, layout.wordmark!.y, time, 300, done);
+		drawTagline(frame, layout.tagline, time, 600, done, unicode);
+		return;
+	}
+
+	if (layout.kind === 'classic') {
+		const x0 = 2;
+		drawWordmark(frame, x0, 1, time, 0, done);
+		const sx = x0 + WORDMARK_WIDTH + 3;
+		const star = done ? g.star : growingStar(unicode, time, 250);
+		if (star) text(frame, sx, 2, star, { fg: GH.gold, bold: true });
+		drawTwinkles(frame, { x: sx - 1, y: 1, columns: 3, rows: 3 }, time, 450, done, unicode);
+		drawTagline(frame, layout.tagline, time, 450, done, unicode);
+		return;
+	}
+
+	// One line: ★ GitHub Stars, then the tagline.
+	const title = 'GitHub Stars';
+	const shown = done ? title.length : Math.ceil(clamp(time / 500) * title.length);
+	const star = done ? g.star : growingStar(unicode, time, 150) || ' ';
+	text(frame, 2, 1, star, { fg: GH.gold, bold: true });
+	const band = (time / 600) * (title.length + 6) - 3;
+	[...title.slice(0, shown)].forEach((char, i) => {
+		const shine = !done && Math.abs(i - band) < 1.5;
+		text(frame, 4 + i, 1, char, { fg: shine ? ('#ffffff' as Hex) : wordmarkColor(i, title.length), bold: true });
+	});
+	drawTagline(frame, { x: 4 + title.length + 1, y: 1, split: false }, time, 400, done, unicode);
+};
+
+export const introScene = (columns: number, unicode: boolean, depth: StarDepth = 'plain'): Scene => ({
+	rows: introLayout(columns, unicode, depth).rows,
 	duration: INTRO_MS,
 	interruptExits: true,
-	draw: (frame, time) => drawIntro(frame, time, unicode)
+	draw: (frame, time) => drawIntro(frame, time, unicode, depth)
 });
 
 // Celebrations
 
-const messageStart = 4;
+/** Whether the burst can show the small logo next to the message. */
+const burstWithLogo = (columns: number, message: string, unicode: boolean, depth: StarDepth) =>
+	unicode && depth !== 'plain' && columns >= 2 + STAR_SMALL.columns + 3 + Math.min(widthOf(message) + 2, 30);
 
-/** A ring of stars bursting out of a success message. */
-export const drawBurst = (frame: Frame, time: number, message: string, unicode: boolean) => {
+/** A ring of stars bursting out of the logo (or a ★) next to a success message. */
+export const drawBurst = (
+	frame: Frame,
+	time: number,
+	message: string,
+	unicode: boolean,
+	depth: StarDepth = 'plain'
+) => {
 	const g = glyph(unicode);
 	const done = time >= BURST_MS;
+	const logo = burstWithLogo(frame.rect.columns, message, unicode, depth);
+	const rows = logo ? STAR_SMALL.rows : 3;
+	const cy = Math.floor(rows / 2);
+	const messageStart = logo ? 2 + STAR_SMALL.columns + 3 : 4;
 	const width = widthOf(message) + 2;
-	const cy = 1;
+
+	if (logo) drawStar(frame, 2, 0, STAR_SMALL, done ? STAR_DONE : starLook(time, 0, 550), depth);
 
 	if (!done) {
 		const progress = easeOut(clamp(time / (BURST_MS * 0.8)));
-		const cx = messageStart + width / 2;
-		const reach = Math.max(6, Math.min(width / 2 + 10, (frame.rect.columns - cx - 1) / 1.1));
+		// From the middle of the logo, or of the message.
+		const cx = logo ? 2 + STAR_SMALL.columns / 2 : messageStart + width / 2;
+		const reach = Math.max(6, Math.min(logo ? 22 : width / 2 + 10, (frame.rect.columns - cx - 1) / 1.1));
 		const rays = 18;
 		for (let i = 0; i < rays; i++) {
 			const angle = (i / rays) * Math.PI * 2 + 0.2;
-			const r = progress * reach;
+			const r = (logo ? 8 : 0) + progress * reach;
 			const x = Math.round(cx + Math.cos(angle) * r * 1.1);
-			const y = Math.round(cy + Math.sin(angle) * Math.min(1, r / 3));
-			if (x < 0 || x >= frame.rect.columns || y < 0 || y > 2) continue;
+			const y = Math.round(cy + Math.sin(angle) * Math.min(cy, r / 3));
+			if (x < 0 || x >= frame.rect.columns || y < 0 || y >= rows) continue;
+			if (logo && x >= 1 && x < 3 + STAR_SMALL.columns) continue;
 			if (y === cy && x >= messageStart - 2 && x < messageStart + width) continue;
 			const phase = Math.min(g.sparkles.length - 1, Math.floor(progress * g.sparkles.length));
 			const char = g.sparkles[g.sparkles.length - 1 - phase];
@@ -190,18 +262,17 @@ export const drawBurst = (frame: Frame, time: number, message: string, unicode: 
 		}
 	}
 
-	const pop = done || time > 120;
-	if (pop) {
-		text(frame, messageStart - 2, cy, g.star, { fg: GH.gold, bold: true });
+	if (done || time > 120) {
+		if (!logo) text(frame, messageStart - 2, cy, g.star, { fg: GH.gold, bold: true });
 		const x = text(frame, messageStart, cy, `${g.check} `, { fg: GH.green, bold: true });
 		text(frame, x, cy, message, { fg: GH.bright, bold: true });
 	}
 };
 
-export const burstScene = (message: string, unicode: boolean): Scene => ({
-	rows: 3,
+export const burstScene = (message: string, unicode: boolean, depth: StarDepth = 'plain', columns = 80): Scene => ({
+	rows: burstWithLogo(columns, message, unicode, depth) ? STAR_SMALL.rows : 3,
 	duration: BURST_MS,
-	draw: (frame, time) => drawBurst(frame, time, message, unicode)
+	draw: (frame, time) => drawBurst(frame, time, message, unicode, depth)
 });
 
 /** Stars rain down, then settle into a row above the message. */
