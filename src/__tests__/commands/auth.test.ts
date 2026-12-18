@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import * as clack from '@clack/prompts';
+import * as ui from '../../ui/prompts.js';
 import { login, logout } from '../../commands/auth.js';
 import { mockConfig } from '../setup.js';
 
@@ -7,7 +7,6 @@ describe('login / logout', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.spyOn(console, 'log').mockImplementation(() => {});
-		vi.spyOn(clack, 'isCancel').mockReturnValue(false);
 	});
 
 	afterEach(() => {
@@ -35,8 +34,8 @@ describe('login / logout', () => {
 
 	it('login replaces the stored token', async () => {
 		mockConfig.get.mockReturnValue('old-token');
-		vi.spyOn(clack, 'confirm').mockResolvedValue(false);
-		vi.spyOn(clack, 'password').mockResolvedValue('new-token');
+		vi.mocked(ui.confirm).mockResolvedValue(false);
+		vi.mocked(ui.password).mockResolvedValue('new-token');
 
 		await login();
 

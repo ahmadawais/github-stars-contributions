@@ -1,14 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { list, formatContribution } from '../../commands/list.js';
 import { mockContributionsApi } from '../setup.js';
-import * as clack from '@clack/prompts';
+import * as ui from '../../ui/prompts.js';
 
 vi.mock('../../utils/client.js', () => ({
 	restClient: vi.fn(async () => mockContributionsApi)
 }));
 
 vi.mock('../../utils/token.js', () => ({
-	getToken: vi.fn(async () => 'mock-token')
+	getToken: vi.fn(async () => 'mock-token'),
+	hasToken: vi.fn(() => true)
 }));
 
 vi.mock('../../utils/banner.js', () => ({
@@ -140,11 +141,9 @@ describe('list command', () => {
 			data: [],
 			pagination: { limit: 10, page: 1, total: 0, totalPages: 0 }
 		});
-		const warnSpy = vi.spyOn(clack.log, 'warn').mockImplementation(() => {});
-
 		await list({ interactive: false });
 
-		expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('No contributions'));
+		expect(ui.warn).toHaveBeenCalledWith(expect.stringContaining('No contributions'));
 	});
 
 	it('rethrows API errors', async () => {

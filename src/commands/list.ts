@@ -1,9 +1,10 @@
-import * as clack from '@clack/prompts';
 import chalk from 'chalk';
-import ora from 'ora';
 import { restClient } from '../utils/client.js';
-import { banner } from '../utils/banner.js';
+import { hasToken } from '../utils/token.js';
 import { isContributionType } from '../utils/contribution.js';
+import * as ui from '../ui/prompts.js';
+import { canAnimate } from '../ui/motion.js';
+import { showIntro } from '../ui/effects.js';
 import type { Contribution, ListOptions } from '../types.js';
 
 interface ContributionsResponse {
@@ -50,10 +51,19 @@ export const formatContribution = (contribution: Contribution): string => {
 
 export const list = async (options: ListOptions) => {
 	const isInteractive = options.interactive !== false && !options.json;
+	const rich = isInteractive && canAnimate({ interactive: isInteractive, animation: options.animation });
+	ui.setRichStyle(rich);
+
+	// In the rich UI, fetch while the intro plays (when no token prompt is needed).
+	let pending: Promise<Contribution[]> | undefined;
+	if (rich && hasToken()) {
+		pending = fetchAllContributions();
+		pending.catch(() => {});
+	}
 
 	if (isInteractive) {
-		banner();
-		clack.intro(chalk.hex('#36BB09')('LIST CONTRIBUTIONS'));
+		await showIntro(rich);
+		ui.intro('LIST CONTRIBUTIONS');
 	}
 
 	// Plain JSON on stdout for scripting: no banner, no spinner.
@@ -63,10 +73,10 @@ export const list = async (options: ListOptions) => {
 		return;
 	}
 
-	const spinner = ora('Fetching contributions...').start();
+	const spinner = ui.spinner('Fetching contributions...', { animate: rich });
 	let contributions: Contribution[];
 	try {
-		contributions = await fetchAllContributions();
+		contributions = await (pending ?? fetchAllContributions());
 	} catch (error) {
 		spinner.fail('Could not fetch contributions.');
 		throw error;
@@ -74,12 +84,17 @@ export const list = async (options: ListOptions) => {
 	spinner.succeed(`Fetched ${contributions.length} contribution${contributions.length === 1 ? '' : 's'}!`);
 
 	if (contributions.length === 0) {
-		clack.log.warn('No contributions found.');
+		ui.warn('No contributions found.');
 		return;
 	}
 
-	for (const contribution of contributions) {
-		console.log(formatContribution(contribution));
+	if (rich) {
+		const { browseContributions } = await import('../ui/list-browser.js');
+		await browseContributions(contributions);
+	} else {
+		for (const contribution of contributions) {
+			console.log(formatContribution(contribution));
+		}
 	}
 
 	const privateCount = contributions.filter(c => c.private).length;

@@ -44,6 +44,7 @@ program
 	.option('-p, --private', 'make the contribution private (hidden on your public profile)')
 	.option('-P, --public', 'make the contribution public (useful to un-hide when updating with --client-id)')
 	.option('-x, --no-interactive', 'disable interactive mode (requires -t, -u, -T, -D)')
+	.option('--no-animation', 'disable animations and the rich terminal UI (or set GSC_NO_ANIMATION=1)')
 	.addHelpText(
 		'after',
 		`
@@ -66,6 +67,7 @@ program
 	)
 	.option('-n, --dry-run', 'validate and show what would be sent, without sending anything')
 	.option('-x, --no-interactive', 'disable the banner and prompts')
+	.option('--no-animation', 'disable animations and the progress view (or set GSC_NO_ANIMATION=1)')
 	.addHelpText(
 		'after',
 		`
@@ -83,9 +85,23 @@ program
 	.description('List your contributions with their client IDs and visibility (interactive by default)')
 	.option('-j, --json', 'print all contributions as JSON (for scripting)')
 	.option('-x, --no-interactive', 'disable interactive mode')
+	.option('--no-animation', 'disable animations and the full-screen browser (or set GSC_NO_ANIMATION=1)')
 	.action(async options => {
 		const { list } = await import('./commands/list.js');
 		await run(() => list(options), options.interactive !== false && !options.json);
+	});
+
+program
+	.command('stats')
+	.alias('s')
+	.description('Your year in review: contributions by type, year, and month (interactive by default)')
+	.option('-y, --year <year>', 'year to review (YYYY)', String(new Date().getFullYear()))
+	.option('-j, --json', 'print the stats as JSON (for scripting)')
+	.option('-x, --no-interactive', 'disable interactive mode')
+	.option('--no-animation', 'disable animations (or set GSC_NO_ANIMATION=1)')
+	.action(async options => {
+		const { stats } = await import('./commands/stats.js');
+		await run(() => stats(options), options.interactive !== false && !options.json);
 	});
 
 program

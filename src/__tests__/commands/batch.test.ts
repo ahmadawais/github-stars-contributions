@@ -179,6 +179,31 @@ describe('runBatch', () => {
 		expect(results[0].error).toContain('Please choose a type');
 	});
 
+	it('reports progress: each request as it goes out, then each result', async () => {
+		const { items } = validateBatch([item({ clientId: 'a' }), item(), item()]);
+		mockContributionsApi.send
+			.mockResolvedValueOnce({ status: 200, data: { data: [{ id: 'srv-a' }] } })
+			.mockResolvedValueOnce({ status: 201, data: { data: [{ id: 'new-0' }, { id: 'new-1' }] } });
+		const events: unknown[] = [];
+
+		await runBatch(items, { onProgress: event => events.push(event) });
+
+		expect(events).toEqual([
+			{ kind: 'sending', indices: [1] },
+			{ kind: 'result', result: expect.objectContaining({ index: 1, status: 'updated', id: 'srv-a' }) },
+			{ kind: 'sending', indices: [2, 3] },
+			{ kind: 'result', result: expect.objectContaining({ index: 2, status: 'created', id: 'new-0' }) },
+			{ kind: 'result', result: expect.objectContaining({ index: 3, status: 'created', id: 'new-1' }) }
+		]);
+	});
+
+	it('uses the plain spinner (never animated) without a progress callback', async () => {
+		const ui = await import('../../ui/prompts.js');
+		const { items } = validateBatch([item()]);
+		await runBatch(items);
+		expect(ui.spinner).toHaveBeenCalledWith('Saving 1 contribution...');
+	});
+
 	it('stops on 401', async () => {
 		const { items } = validateBatch([item({ clientId: 'a' }), item({ clientId: 'b' })]);
 		mockContributionsApi.send.mockRejectedValueOnce(new UnauthorizedError());

@@ -1,10 +1,10 @@
-import * as clack from '@clack/prompts';
 import chalk from 'chalk';
-import ora from 'ora';
 import { restClient } from '../utils/client.js';
 import { getISODate } from '../utils/date.js';
 import { fetchMetadata } from '../utils/fetch-metadata.js';
-import { banner } from '../utils/banner.js';
+import * as ui from '../ui/prompts.js';
+import { canAnimate } from '../ui/motion.js';
+import { celebrate, showCard, showIntro } from '../ui/effects.js';
 import {
 	buildPayload,
 	checkType,
@@ -23,12 +23,13 @@ const fail = (message: string): never => {
 };
 
 const cancelled = (): never => {
-	clack.cancel('Operation cancelled.');
+	ui.cancel('Operation cancelled.');
 	process.exit(0);
 };
 
-const guard = <T>(value: T | symbol): T => {
-	if (clack.isCancel(value)) cancelled();
+/** A prompt answer, or exit 0 when it was canceled (null). */
+const guard = <T>(value: T | null): T => {
+	if (value === null) cancelled();
 	return value as T;
 };
 
@@ -52,38 +53,43 @@ export const add = async (options: AddOptions) => {
 	let title: string;
 	let description: string;
 
+	const rich = isInteractive && canAnimate({ interactive: isInteractive, animation: options.animation });
+	ui.setRichStyle(rich);
+	/** "[2/6] " before each question in the rich UI. */
+	const step = (n: number) => (rich ? `[${n}/6] ` : '');
+
 	if (isInteractive) {
-		banner();
-		clack.intro(chalk.hex('#36BB09')('ADD CONTRIBUTION'));
-		clack.log.info('Help us understand the community contributions you have made over the past 12 months.');
+		await showIntro(rich);
+		ui.intro('ADD CONTRIBUTION');
+		ui.info('Help us understand the community contributions you have made over the past 12 months.');
 
 		const given = options.type ? checkType(options.type) : undefined;
 
 		if (options.type?.trim().toUpperCase() === 'VIDEO_PODCAST') {
 			// Deprecated alias: the API split it into VIDEO and PODCAST.
 			type = guard(
-				await clack.select({
-					message: 'VIDEO_PODCAST was split. Is this a VIDEO or a PODCAST?',
-					options: [
-						{ value: 'VIDEO' as ContributionType, label: 'VIDEO' },
-						{ value: 'PODCAST' as ContributionType, label: 'PODCAST' }
+				await ui.select<ContributionType>({
+					message: `${step(1)}VIDEO_PODCAST was split. Is this a VIDEO or a PODCAST?`,
+					items: [
+						{ value: 'VIDEO', label: 'VIDEO' },
+						{ value: 'PODCAST', label: 'PODCAST' }
 					]
 				})
 			);
 		} else {
-			if (given && !given.ok) clack.log.warn(given.error);
+			if (given && !given.ok) ui.warn(given.error);
 			type = guard(
-				await clack.select({
-					message: 'Select contribution type',
+				await ui.select<ContributionType>({
+					message: `${step(1)}Select contribution type`,
 					initialValue: given?.ok ? given.type : undefined,
-					options: CONTRIBUTION_TYPES.map(t => ({ value: t, label: t }))
+					items: CONTRIBUTION_TYPES.map(t => ({ value: t, label: t }))
 				})
 			);
 		}
 
 		url = guard(
-			await clack.text({
-				message: 'Enter URL',
+			await ui.text({
+				message: `${step(2)}Enter URL`,
 				placeholder: 'https://...',
 				initialValue: options.url ?? '',
 				validate: value => checkUrl(value)
@@ -92,14 +98,14 @@ export const add = async (options: AddOptions) => {
 
 		let metadata = { title: '', description: '', date: '' };
 		if (url) {
-			const spinner = ora('Fetching metadata...').start();
+			const spinner = ui.spinner('Fetching metadata...', { animate: rich });
 			metadata = await fetchMetadata(url);
 			spinner.succeed('Metadata fetched!');
 		}
 
 		date = guard(
-			await clack.text({
-				message: 'Enter date (YYYY-MM-DD)',
+			await ui.text({
+				message: `${step(3)}Enter date (YYYY-MM-DD)`,
 				initialValue: metadata.date || options.date || getISODate(),
 				validate: value => {
 					if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !toApiDate(value)) {
@@ -110,8 +116,8 @@ export const add = async (options: AddOptions) => {
 		);
 
 		title = guard(
-			await clack.text({
-				message: 'Enter title',
+			await ui.text({
+				message: `${step(4)}Enter title`,
 				initialValue: options.title || metadata.title,
 				validate: value => {
 					if (!value || !value.trim()) return 'Title is required';
@@ -124,12 +130,12 @@ export const add = async (options: AddOptions) => {
 		const descriptionPreview = metadata.description.split(/\n\s*\n/)[0];
 
 		if (descriptionPreview) {
-			clack.note(descriptionPreview, 'Description preview');
+			ui.note(descriptionPreview, 'Description preview');
 		}
 
 		description = guard(
-			await clack.text({
-				message: 'Enter description',
+			await ui.text({
+				message: `${step(5)}Enter description`,
 				initialValue: options.description || descriptionPreview,
 				validate: value => {
 					if (!value || !value.trim()) return 'Description is required';
@@ -141,10 +147,10 @@ export const add = async (options: AddOptions) => {
 			if (options.clientId) {
 				// Updating via client ID: default to keeping the current visibility.
 				const visibility = guard(
-					await clack.select({
-						message: 'Visibility',
+					await ui.select<'keep' | 'public' | 'private'>({
+						message: `${step(6)}Visibility`,
 						initialValue: 'keep',
-						options: [
+						items: [
 							{ value: 'keep', label: 'Keep current', hint: 'public if this creates a new contribution' },
 							{ value: 'public', label: 'Public' },
 							{ value: 'private', label: 'Private', hint: 'hidden on your public profile' }
@@ -154,8 +160,8 @@ export const add = async (options: AddOptions) => {
 				isPrivate = visibility === 'keep' ? undefined : visibility === 'private';
 			} else {
 				const makePrivate = guard(
-					await clack.confirm({
-						message: 'Make this contribution private? (hidden on your public profile)',
+					await ui.confirm({
+						message: `${step(6)}Make this contribution private? (hidden on your public profile)`,
 						initialValue: false
 					})
 				);
@@ -163,11 +169,13 @@ export const add = async (options: AddOptions) => {
 			}
 		}
 
-		const shouldSubmit = await clack.confirm({
+		showCard({ type, title, description, url, date, private: isPrivate, clientId: options.clientId }, rich);
+
+		const shouldSubmit = await ui.confirm({
 			message: 'Submit this contribution?'
 		});
 
-		if (clack.isCancel(shouldSubmit) || !shouldSubmit) cancelled();
+		if (!shouldSubmit) cancelled();
 	} else {
 		if (!options.type || !options.title || !options.description || !options.date || !options.url) {
 			fail('--type, --title, --description, --date, and --url are required with --no-interactive');
@@ -190,9 +198,12 @@ export const add = async (options: AddOptions) => {
 	const payload = buildPayload({ type, title, description, url, date, private: isPrivate });
 
 	const api = await restClient();
-	const spinner = ora(options.clientId ? 'Saving contribution...' : 'Adding contribution...').start();
+	const spinner = ui.spinner(options.clientId ? 'Saving contribution...' : 'Adding contribution...', {
+		animate: rich
+	});
 
 	let message: string;
+	let headline: string;
 	try {
 		if (options.clientId) {
 			const response = await api.send<unknown>(`/${encodeURIComponent(options.clientId)}`, {
@@ -202,6 +213,7 @@ export const add = async (options: AddOptions) => {
 			const record = recordsFrom(response.data)[0];
 			const verb = response.status === 201 ? 'Created' : 'Updated';
 			spinner.succeed(`Contribution ${verb.toLowerCase()}!`);
+			headline = `${verb} on your GitHub Stars profile!`;
 			message = `✓ ${verb} contribution! ID: ${record?.id ?? '?'} (client ID: ${options.clientId})`;
 		} else {
 			const response = await api.send<unknown>('', {
@@ -210,6 +222,7 @@ export const add = async (options: AddOptions) => {
 			});
 			const record = recordsFrom(response.data)[0];
 			spinner.succeed('Contribution added!');
+			headline = 'Added to your GitHub Stars profile!';
 			message = `✓ Added contribution! ID: ${record?.id ?? '?'}`;
 		}
 	} catch (error) {
@@ -220,12 +233,13 @@ export const add = async (options: AddOptions) => {
 	if (payload.private) message += ' [private]';
 
 	if (isInteractive) {
+		await celebrate(headline, 'burst', rich);
 		if (!options.clientId) {
-			clack.log.info(
+			ui.info(
 				chalk.dim('Tip: add with --client-id <id> to be able to update a contribution from the CLI later.')
 			);
 		}
-		clack.outro(chalk.green(message));
+		ui.outro(chalk.green(message));
 	} else {
 		console.log(chalk.green(message));
 	}

@@ -30,20 +30,18 @@
 		"format": "prettier --write \"./**/*.{ts,js,json}\""
 	},
 	"dependencies": {
-		"@clack/prompts": "^0.7.0",
 		"chalk": "^5.3.0",
 		"commander": "^11.1.0",
 		"conf": "^12.0.0",
-		"i": "^0.3.7",
 		"jsdom": "^23.0.1",
-		"open": "^9.1.0",
-		"ora": "^8.0.1"
+		"open": "^9.1.0"
 	},
 	"devDependencies": {
 		"@types/jsdom": "^21.1.6",
 		"@types/node": "^20.10.6",
 		"prettier": "^3.1.1",
 		"tsup": "^8.0.1",
+		"tui": "0.5.2",
 		"typescript": "^5.3.3",
 		"vitest": "^1.1.0"
 	}

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { add } from '../../commands/add.js';
 import { mockContributionsApi, mockConfig } from '../setup.js';
-import * as clack from '@clack/prompts';
+import * as ui from '../../ui/prompts.js';
 
 vi.mock('../../utils/client.js', () => ({
 	restClient: vi.fn(async () => mockContributionsApi)
@@ -41,7 +41,7 @@ const expectExit = async (promise: Promise<unknown>, code: number) => {
 
 /** Answer the interactive prompts in order: url, date, title, description. */
 const answerText = (...answers: string[]) => {
-	const spy = vi.spyOn(clack, 'text');
+	const spy = vi.mocked(ui.text);
 	for (const answer of answers) spy.mockResolvedValueOnce(answer);
 	return spy;
 };
@@ -49,7 +49,6 @@ const answerText = (...answers: string[]) => {
 describe('add command', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(clack, 'isCancel').mockReturnValue(false);
 		mockConfig.get.mockReturnValue('mock-token');
 		mockContributionsApi.send.mockResolvedValue({
 			status: 201,
@@ -210,9 +209,9 @@ describe('add command', () => {
 
 	describe('interactive', () => {
 		it('runs the prompts and POSTs the answers', async () => {
-			const selectSpy = vi.spyOn(clack, 'select').mockResolvedValue('BLOGPOST');
+			const selectSpy = vi.mocked(ui.select).mockResolvedValue('BLOGPOST');
 			const textSpy = answerText('https://example.com', '2024-01-15', 'Test Title', 'Test Description');
-			const confirmSpy = vi.spyOn(clack, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			const confirmSpy = vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
 			await add({ interactive: true });
 
@@ -224,13 +223,13 @@ describe('add command', () => {
 		});
 
 		it('only offers the nine valid types', async () => {
-			const selectSpy = vi.spyOn(clack, 'select').mockResolvedValue('OTHER');
+			const selectSpy = vi.mocked(ui.select).mockResolvedValue('OTHER');
 			answerText('https://example.com', '2024-01-15', 'T', 'D');
-			vi.spyOn(clack, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
 			await add({ interactive: true });
 
-			const values = (selectSpy.mock.calls[0][0] as any).options.map((o: any) => o.value);
+			const values = (selectSpy.mock.calls[0][0] as any).items.map((o: any) => o.value);
 			expect(values).toEqual([
 				'SPEAKING',
 				'BLOGPOST',
@@ -245,9 +244,9 @@ describe('add command', () => {
 		});
 
 		it('asks whether to make it private (default public) and sends private: true when yes', async () => {
-			vi.spyOn(clack, 'select').mockResolvedValue('BLOGPOST');
+			vi.mocked(ui.select).mockResolvedValue('BLOGPOST');
 			answerText('https://example.com', '2024-01-15', 'T', 'D');
-			const confirmSpy = vi.spyOn(clack, 'confirm').mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+			const confirmSpy = vi.mocked(ui.confirm).mockResolvedValueOnce(true).mockResolvedValueOnce(true);
 
 			await add({ interactive: true });
 
@@ -256,9 +255,9 @@ describe('add command', () => {
 		});
 
 		it('skips the private prompt when --private is given', async () => {
-			vi.spyOn(clack, 'select').mockResolvedValue('BLOGPOST');
+			vi.mocked(ui.select).mockResolvedValue('BLOGPOST');
 			answerText('https://example.com', '2024-01-15', 'T', 'D');
-			const confirmSpy = vi.spyOn(clack, 'confirm').mockResolvedValueOnce(true);
+			const confirmSpy = vi.mocked(ui.confirm).mockResolvedValueOnce(true);
 
 			await add({ interactive: true, private: true });
 
@@ -267,9 +266,9 @@ describe('add command', () => {
 		});
 
 		it('offers keep/public/private when updating by client ID and keeps by default', async () => {
-			const selectSpy = vi.spyOn(clack, 'select').mockResolvedValueOnce('SPEAKING').mockResolvedValueOnce('keep');
+			const selectSpy = vi.mocked(ui.select).mockResolvedValueOnce('SPEAKING').mockResolvedValueOnce('keep');
 			answerText('https://example.com', '2024-01-15', 'T', 'D');
-			vi.spyOn(clack, 'confirm').mockResolvedValueOnce(true);
+			vi.mocked(ui.confirm).mockResolvedValueOnce(true);
 
 			await add({ interactive: true, clientId: 'my-talk' });
 
@@ -282,21 +281,21 @@ describe('add command', () => {
 		});
 
 		it('prompts VIDEO or PODCAST when given the deprecated VIDEO_PODCAST', async () => {
-			const selectSpy = vi.spyOn(clack, 'select').mockResolvedValue('PODCAST');
+			const selectSpy = vi.mocked(ui.select).mockResolvedValue('PODCAST');
 			answerText('https://example.com', '2024-01-15', 'T', 'D');
-			vi.spyOn(clack, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
 			await add({ interactive: true, type: 'VIDEO_PODCAST' });
 
-			const values = (selectSpy.mock.calls[0][0] as any).options.map((o: any) => o.value);
+			const values = (selectSpy.mock.calls[0][0] as any).items.map((o: any) => o.value);
 			expect(values).toEqual(['VIDEO', 'PODCAST']);
 			expect(sentBody().data[0].type).toBe('PODCAST');
 		});
 
 		it('validates the URL prompt as required http(s)', async () => {
-			vi.spyOn(clack, 'select').mockResolvedValue('BLOGPOST');
+			vi.mocked(ui.select).mockResolvedValue('BLOGPOST');
 			const textSpy = answerText('https://example.com', '2024-01-15', 'T', 'D');
-			vi.spyOn(clack, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
 			await add({ interactive: true });
 
@@ -314,10 +313,10 @@ describe('add command', () => {
 				date: '2024-01-15'
 			});
 
-			vi.spyOn(clack, 'select').mockResolvedValue('VIDEO');
+			vi.mocked(ui.select).mockResolvedValue('VIDEO');
 			answerText('https://youtu.be/laEzOCgtK6c', '2024-01-15', 'Title', 'First paragraph');
-			vi.spyOn(clack, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-			const noteSpy = vi.spyOn(clack, 'note').mockImplementation(() => {});
+			vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			const noteSpy = vi.mocked(ui.note);
 
 			await add({ interactive: true });
 
@@ -326,16 +325,67 @@ describe('add command', () => {
 				expect.stringContaining('Second paragraph'),
 				'Description preview'
 			);
-			expect(clack.text).toHaveBeenCalledWith(expect.objectContaining({ initialValue: 'First paragraph' }));
+			expect(ui.text).toHaveBeenCalledWith(expect.objectContaining({ initialValue: 'First paragraph' }));
 		});
 
-		it('handles cancellation', async () => {
-			vi.spyOn(clack, 'isCancel').mockReturnValue(true);
-			vi.spyOn(clack, 'select').mockResolvedValue(Symbol('cancel'));
+		it('handles cancellation (a prompt resolves null on Ctrl+C or Escape)', async () => {
+			vi.mocked(ui.select).mockResolvedValue(null);
+
+			await expectExit(add({ interactive: true }), 0);
+			expect(ui.cancel).toHaveBeenCalledWith('Operation cancelled.');
+			expect(mockContributionsApi.send).not.toHaveBeenCalled();
+		});
+
+		it('handles cancellation in a text prompt', async () => {
+			vi.mocked(ui.select).mockResolvedValue('BLOGPOST');
+			vi.mocked(ui.text).mockResolvedValueOnce(null);
 
 			await expectExit(add({ interactive: true }), 0);
 			expect(mockContributionsApi.send).not.toHaveBeenCalled();
 		});
+
+		it('sends nothing when the submit question is answered no', async () => {
+			vi.mocked(ui.select).mockResolvedValue('BLOGPOST');
+			answerText('https://example.com', '2024-01-15', 'T', 'D');
+			vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+
+			await expectExit(add({ interactive: true }), 0);
+			expect(mockContributionsApi.send).not.toHaveBeenCalled();
+		});
+
+		it('prefills the URL, title and description from flags and metadata', async () => {
+			vi.mocked(ui.select).mockResolvedValue('VIDEO');
+			answerText('https://example.com', '2024-01-15', 'T', 'D');
+			vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+			await add({ interactive: true, url: 'https://example.com', type: 'video' });
+
+			const calls = vi.mocked(ui.text).mock.calls.map(call => call[0]);
+			expect(calls[0]).toMatchObject({ initialValue: 'https://example.com' });
+			expect(calls[2]).toMatchObject({ initialValue: 'Test Title' });
+			expect(vi.mocked(ui.select).mock.calls[0][0]).toMatchObject({ initialValue: 'VIDEO' });
+		});
+
+		it('keeps prompt messages plain (no step numbers) without the rich UI', async () => {
+			vi.mocked(ui.select).mockResolvedValue('BLOGPOST');
+			answerText('https://example.com', '2024-01-15', 'T', 'D');
+			vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+			await add({ interactive: true });
+
+			expect(vi.mocked(ui.select).mock.calls[0][0].message).toBe('Select contribution type');
+			expect(ui.setRichStyle).toHaveBeenCalledWith(false);
+			expect(ui.spinner).toHaveBeenCalledWith(expect.any(String), { animate: false });
+		});
+	});
+
+	it('never prompts or animates with --no-interactive', async () => {
+		await add(cliOptions);
+		expect(ui.select).not.toHaveBeenCalled();
+		expect(ui.text).not.toHaveBeenCalled();
+		expect(ui.confirm).not.toHaveBeenCalled();
+		expect(ui.intro).not.toHaveBeenCalled();
+		expect(ui.spinner).toHaveBeenCalledWith('Adding contribution...', { animate: false });
 	});
 
 	it('rethrows API errors so the CLI can report them', async () => {

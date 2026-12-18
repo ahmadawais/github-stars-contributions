@@ -58,14 +58,29 @@ export interface AddOptions {
 	private?: boolean;
 	public?: boolean;
 	interactive?: boolean;
+	/** False with --no-animation. */
+	animation?: boolean;
 }
 
 export interface ListOptions {
 	interactive?: boolean;
 	json?: boolean;
+	/** False with --no-animation. */
+	animation?: boolean;
 }
 
 export interface BatchOptions {
 	dryRun?: boolean;
 	interactive?: boolean;
+	/** False with --no-animation. */
+	animation?: boolean;
+}
+
+export interface StatsOptions {
+	/** Year to review (YYYY). Defaults to the current year. */
+	year?: string;
+	interactive?: boolean;
+	json?: boolean;
+	/** False with --no-animation. */
+	animation?: boolean;
 }

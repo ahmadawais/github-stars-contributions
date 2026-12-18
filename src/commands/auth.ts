@@ -1,15 +1,15 @@
-import * as clack from '@clack/prompts';
 import chalk from 'chalk';
+import * as ui from '../ui/prompts.js';
 import { clearToken, hasToken, promptForToken, TOKEN_URL } from '../utils/token.js';
 
 /** `gsc login`: replace the stored token with a new one. */
 export const login = async () => {
-	clack.intro(chalk.hex('#36BB09')('LOGIN'));
+	ui.intro('LOGIN');
 	if (hasToken()) {
-		clack.log.info('A token is already stored. The one you enter now replaces it.');
+		ui.info('A token is already stored. The one you enter now replaces it.');
 	}
 	await promptForToken();
-	clack.outro(chalk.green('✓ Token saved.'));
+	ui.outro(chalk.green('✓ Token saved.'));
 };
 
 /** `gsc logout`: forget the stored token. */
