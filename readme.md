@@ -428,9 +428,7 @@ The [screenshot above](#year-in-review) shows the panel in a terminal.
 
 [❯ Read the changelog here →](changelog.md)
 
-<small>**KEY**: `📦 NEW`, `👌 IMPROVE`, `🐛 FIX`, `📖 DOC`, `🚀 RELEASE`, and `🤖 TEST`
-
-> _I use [Emoji-log](https://github.com/ahmadawais/Emoji-Log), you should try it and simplify your git commits._
+<small>_Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Before 5.0.0 they used [Emoji-log](https://github.com/ahmadawais/Emoji-Log)._
 
 </small>
 
