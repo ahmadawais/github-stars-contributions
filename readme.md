@@ -28,7 +28,6 @@ Log your GitHub Stars Contributions from the command line.
 - ✨ A full-screen terminal UI with the GitHub Stars logo, star bursts and star showers (only in an interactive terminal, off with `--no-animation`)
 - 🔎 Filter your list by title, type, date, URL, or client ID
 - 🤯 Adding YouTube? `gsc` CLI can fetch title, date, and description for you
-- 👨‍🏫 [Awais][t] taught and created this CLI project in his [NodeCLI.com][n] automation course
 
 <br>
 
