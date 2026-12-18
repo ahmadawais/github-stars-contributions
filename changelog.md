@@ -37,7 +37,7 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 
 ![📦 NEW:](https://img.shields.io/badge/-NEW-gray.svg?colorB=3778FF)
 
-> 📦 New Terminal UI - Prompts, spinners and screens are rebuilt from scratch, replacing `@clack/prompts` and `ora` <br>
+> 📦 New Terminal UI - Prompts, spinners and screens are rebuilt, replacing `@clack/prompts` and `ora` <br>
 > 📦 GitHub Stars Intro - An animated wordmark with a shimmer in GitHub colours, a star that twinkles in, and a typed tagline. One second, skippable with any key <br>
 > 📦 List Browser - `gsc list` in a terminal opens a full-screen browser: `j`/`k` to move, `/` to filter, `tab` to switch type, `enter` for details, `o` to open the URL. With a per-month sparkline, counts per type, type badges and a private marker <br>
 > 📦 Year in Review - Added `gsc stats` (`--year`, `--json`, `-x`) with totals, the busiest month, the latest contribution, and counts by type, year and month, revealed with growing bars <br>
