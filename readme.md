@@ -149,7 +149,7 @@ gsc stats --json       # JSON, for scripting
 
 ### ✨ Animations and the Terminal UI
 
-The interactive UI is built with [tui](https://github.com/vercel-labs/tui). In a terminal you get:
+In a terminal you get:
 
 - **Intro**: the GitHub Stars wordmark sweeps in with a shimmer in GitHub colours, the GitHub Stars logo (gold star, amber fill, Octocat) draws itself in next to it, and the tagline types itself out. It takes one second, any key skips it, and `gsc list` fetches your contributions while it plays. The logo is drawn in half blocks, in truecolor or 256 colours, with a plain ★ on other terminals.
 - **`gsc add`**: a full-screen form with a live preview card, inline validation, a confirm step, and the logo with a star burst when it is saved (see [Interactive Mode](#-interactive-mode-default)).

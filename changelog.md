@@ -37,7 +37,7 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 
 ![📦 NEW:](https://img.shields.io/badge/-NEW-gray.svg?colorB=3778FF)
 
-> 📦 Terminal UI on tui - Prompts, spinners and screens now use [vercel-labs/tui](https://github.com/vercel-labs/tui) instead of `@clack/prompts` and `ora` <br>
+> 📦 New Terminal UI - Prompts, spinners and screens are rebuilt from scratch, replacing `@clack/prompts` and `ora` <br>
 > 📦 GitHub Stars Intro - An animated wordmark with a shimmer in GitHub colours, a star that twinkles in, and a typed tagline. One second, skippable with any key <br>
 > 📦 List Browser - `gsc list` in a terminal opens a full-screen browser: `j`/`k` to move, `/` to filter, `tab` to switch type, `enter` for details, `o` to open the URL. With a per-month sparkline, counts per type, type badges and a private marker <br>
 > 📦 Year in Review - Added `gsc stats` (`--year`, `--json`, `-x`) with totals, the busiest month, the latest contribution, and counts by type, year and month, revealed with growing bars <br>
@@ -53,7 +53,7 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 > 👌 Fallbacks - Terminals without Unicode (or `GSC_ASCII=1`) get ASCII stars and badges, and narrow terminals get a compact layout <br>
 > 👌 Token Prompt - The token prompt draws on stderr and shows dots, so a first run of `gsc list --json` keeps stdout clean and the token is never echoed <br>
 > 👌 Boxes That Fit - Every box wraps its text by display width, so wide characters and emoji never push a border out of line: the list details, the stats panel (bars shrink instead of being cut), batch rows (the target column narrows), and the plain Description preview, which wraps to the terminal while piped output stays byte-identical <br>
-> 👌 Smaller Install - Removed `@clack/prompts`, `ora`, and the unused `i` dependency. tui is bundled into `dist`, so it adds no runtime dependencies <br>
+> 👌 Smaller Install - Removed `@clack/prompts`, `ora`, and the unused `i` dependency. The new UI is bundled into `dist`, so it adds no runtime dependencies <br>
 
 ![📖 DOC:](https://img.shields.io/badge/-DOCS-gray.svg?colorB=978CD4)
 
@@ -61,7 +61,7 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 
 ![🤖 TEST:](https://img.shields.io/badge/-TESTS-gray.svg?colorB=ffa500)
 
-> 🤖 285 tests (was 100), covering animation gating (TTY, flags, env), the plain output of every non-interactive path, the tui prompts and their key handling, the add form (layout at 60, 100 and 140 columns with no overflow and aligned borders, keys, validation, confirm, save and cancel), the list browser, the batch progress view, and the stats panel. All API calls stay mocked <br>
+> 🤖 285 tests (was 100), covering animation gating (TTY, flags, env), the plain output of every non-interactive path, the prompts and their key handling, the add form (layout at 60, 100 and 140 columns with no overflow and aligned borders, keys, validation, confirm, save and cancel), the list browser, the batch progress view, and the stats panel. All API calls stay mocked <br>
 
 <br>
 
