@@ -6,7 +6,18 @@
  * - Every prompt resolves with its answer, or null when canceled with Ctrl+C or Escape.
  */
 import chalk from 'chalk';
-import { type AppOptions, type Frame, Input, matchesShortcut, runApp, text as draw, type TerminalOutput } from 'tui';
+import {
+	type AppOptions,
+	type Frame,
+	Input,
+	matchesShortcut,
+	runApp,
+	text as draw,
+	type TerminalOutput,
+	truncate,
+	widthOf,
+	wrap
+} from 'tui';
 import * as prompt from 'tui/prompt';
 import { glyph, theme } from './palette.js';
 import { supportsUnicode } from './motion.js';
@@ -316,14 +327,22 @@ export const cancel = (text: string) => {
 /** A boxed note, e.g. a preview of text a prompt is about to prefill. */
 export const note = (body: string, title: string) => {
 	const s = S();
-	const lines = `\n${body}\n`.split('\n');
 	const strip = (value: string) => value.replace(/\x1b\[[0-9;]*m/g, '');
-	const titleLength = strip(title).length;
-	const length = Math.max(...lines.map(line => strip(line).length), titleLength) + 2;
+	// In a terminal, wrap to its width (the box adds 6 columns) and measure by display width.
+	// Piped output has no width and keeps the exact bytes clack printed.
+	const columns = process.stdout.columns;
+	const room = columns ? Math.max(10, columns - 6) : 0;
+	const measure = (value: string) => (room ? widthOf(strip(value)) : strip(value).length);
+	let lines = `\n${body}\n`.split('\n');
+	if (room) {
+		lines = lines.flatMap(line => (measure(line) > room ? wrap(strip(line), room) : [line]));
+		if (measure(title) > room) title = truncate(strip(title), room);
+	}
+	const titleLength = measure(title);
+	const length = Math.max(...lines.map(line => measure(line)), titleLength) + 2;
 	const rows = lines
 		.map(
-			line =>
-				`${chalk.gray(s.bar)}  ${chalk.dim(line)}${' '.repeat(length - strip(line).length)}${chalk.gray(s.bar)}`
+			line => `${chalk.gray(s.bar)}  ${chalk.dim(line)}${' '.repeat(length - measure(line))}${chalk.gray(s.bar)}`
 		)
 		.join('\n');
 	write(

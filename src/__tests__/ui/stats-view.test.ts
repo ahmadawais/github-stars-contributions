@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { createTestApp } from 'tui';
+import { createTestApp, widthOf } from 'tui';
+import { expectBoxesAligned } from './boxes.js';
 import { drawStats, sparkline, STATS_MS, statsHeight, statsLines } from '../../ui/stats-view.js';
 import { computeStats } from '../../utils/stats.js';
 import type { Contribution } from '../../types.js';
@@ -59,5 +60,48 @@ describe('stats view', () => {
 		expect(sparkline([0, 1, 2, 4], true)).toBe('▁▃▅█');
 		expect(sparkline([0, 0], true)).toBe('▁▁');
 		expect(sparkline([0, 4], false)).toBe('_#');
+	});
+
+	describe('panel fits its width', () => {
+		const long = computeStats(
+			[
+				...data,
+				{
+					id: '5',
+					type: 'OPEN_SOURCE_PROJECT',
+					title: 'A very long project title with 漢字 and more words than any panel can hold 🎉',
+					description: '',
+					date: '2026-11-01T00:00:00.000Z'
+				}
+			],
+			2026
+		);
+		for (const [columns, depth] of [
+			[40, 'plain'],
+			[60, 'plain'],
+			[80, 'truecolor'],
+			[100, 'truecolor']
+		] as const) {
+			it(`${columns} columns (${depth}): right border lines up, bars shrink instead of being cut`, () => {
+				const rows = statsHeight(long, true);
+				const screen = createTestApp({
+					columns,
+					rows,
+					view: frame => drawStats(frame, long, STATS_MS, true, depth)
+				}).screen();
+				for (const line of screen) expect(widthOf(line)).toBeLessThanOrEqual(columns);
+				expect(expectBoxesAligned(screen)).toBe(1);
+				const bars = screen.filter(line => line.includes('█') && !line.includes('▀'));
+				expect(bars.length).toBeGreaterThan(0);
+				for (const line of bars) expect(line).not.toMatch(/█…/);
+				// The rows beside the corner logo stop before it.
+				if (columns >= 80) expect(screen[2]).toMatch(/contributions in 2026[^▀▄]*\s{2,}[▀▄ ]/);
+			});
+		}
+
+		it('the plain panel keeps full-width bars', () => {
+			const text = statsLines(long, true).map(strip).join('\n');
+			expect(text).toMatch(/█{20}/);
+		});
 	});
 });

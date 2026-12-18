@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createTestApp } from 'tui';
+import { createTestApp, widthOf } from 'tui';
 import { browserApp, matchesQuery } from '../../ui/list-browser.js';
+import { expectBoxesAligned } from './boxes.js';
 import type { Contribution } from '../../types.js';
 
 const data: Contribution[] = [
@@ -128,6 +129,43 @@ describe('list browser', () => {
 		expect(openUrl).toHaveBeenCalledWith('https://example.com/post');
 		test.press('escape');
 		expect(state.detail).toBeNull();
+	});
+
+	describe('details box at narrow widths', () => {
+		const long: Contribution = {
+			id: 'server-id-0123456789abcdef',
+			type: 'SPEAKING',
+			title: 'Building delightful command-line tools with TypeScript, 漢字のタイトル, and a long title 🎉',
+			description: 'A talk about terminals. '.repeat(30),
+			date: '2026-05-10T00:00:00.000Z',
+			url: 'https://example.com/talks/building-delightful-command-line-tools-with-typescript',
+			externalId: 'talk:delightful-command-line-tools-2026',
+			private: true
+		};
+		for (const columns of [40, 60, 100]) {
+			it(`${columns} columns: wraps to the box, cuts with …, borders line up`, () => {
+				const { app } = browserApp([long], {
+					now: new Date('2026-12-18T00:00:00Z'),
+					unicode: true,
+					openUrl: vi.fn(),
+					onQuit: vi.fn()
+				});
+				const test = createTestApp({ columns, rows: 24, ...app });
+				test.advance(1000);
+				test.press('enter');
+				const screen = test.screen();
+				for (const line of screen) expect(widthOf(line), line).toBeLessThanOrEqual(columns);
+				expect(expectBoxesAligned(screen, '🎤 SPEAKING')).toBe(1);
+				const all = screen.join('\n');
+				expect(all).toContain('esc close');
+				expect(screen.some(line => line.includes('A talk') && /…\s*│/.test(line))).toBe(true);
+				if (columns < 60) {
+					// Short labels, and the URL keeps two lines instead of one cut short.
+					expect(all).toContain('Client ');
+					expect(all).toMatch(/URL {4}https:\/\/example\.com/);
+				} else expect(all).toContain('Visibility private (hidden on your profile)');
+			});
+		}
 	});
 
 	it('o opens the highlighted URL from the list', () => {

@@ -47,7 +47,11 @@ const barText = (bar: NonNullable<Segment['bar']>, progress: number, unicode: bo
 };
 
 /** The panel's rows (no border). */
-export const statsRows = (stats: Stats, unicode: boolean): Row[] => {
+/** Columns before the bar on a type or year row: icon or indent, label, count. */
+export const barOffset = (unicode: boolean) => (unicode ? 31 : 34);
+
+/** The panel's rows (no border). Bars are `barWidth` long, so a narrow panel shrinks them. */
+export const statsRows = (stats: Stats, unicode: boolean, barWidth = BAR_WIDTH): Row[] => {
 	const g = glyph(unicode);
 	const { year } = stats;
 	const rows: Row[] = [];
@@ -86,7 +90,7 @@ export const statsRows = (stats: Stats, unicode: boolean): Row[] => {
 				{ text: `  ${unicode ? meta.icon : `[${meta.ascii}]`} `, color: meta.color },
 				label(type),
 				{ count, pad: 4, color: GH.bright, bold: true },
-				{ bar: { value: count, max: peak, width: BAR_WIDTH }, color: meta.color }
+				{ bar: { value: count, max: peak, width: barWidth }, color: meta.color }
 			]);
 		}
 		rows.push([]);
@@ -100,7 +104,7 @@ export const statsRows = (stats: Stats, unicode: boolean): Row[] => {
 				{ text: '  ', pad: 2 },
 				label(String(y), unicode ? 25 : 28),
 				{ count, pad: 4, color: GH.bright, bold: true },
-				{ bar: { value: count, max: peak, width: BAR_WIDTH }, color: y === year.year ? GH.gold : GH.purple }
+				{ bar: { value: count, max: peak, width: barWidth }, color: y === year.year ? GH.gold : GH.purple }
 			]);
 		}
 		rows.push([]);
@@ -190,7 +194,9 @@ export const drawStats = (frame: Frame, stats: Stats, time: number, unicode: boo
 			time >= STATS_MS ? STAR_DONE : starLook(time, 0, STATS_MS * 0.8),
 			depth
 		);
-	const rows = statsRows(stats, unicode);
+	// Bars shrink to the panel rather than being cut. Two columns of padding each side.
+	const barWidth = Math.max(3, Math.min(BAR_WIDTH, inner.columns - 4 - barOffset(unicode)));
+	const rows = statsRows(stats, unicode, barWidth);
 	// Rows arrive one after another; every row is complete when the reveal ends.
 	const stagger = Math.min(0.5 / Math.max(1, rows.length), 0.04);
 	const spread = stagger * rows.length;
@@ -199,11 +205,10 @@ export const drawStats = (frame: Frame, stats: Stats, time: number, unicode: boo
 		if (rowProgress <= 0) return;
 		let x = inner.x + 2;
 		const y = inner.y + 1 + i;
+		// One column of padding before the border, and a gap before the logo beside the top rows.
+		const end = logo && y < inner.y + STAR_SMALL.rows ? logoX - 1 : inner.x + inner.columns - 1;
 		for (const segment of row) {
-			const value = truncate(
-				segmentText(segment, rowProgress, unicode),
-				Math.max(0, inner.x + inner.columns - 1 - x)
-			);
+			const value = truncate(segmentText(segment, rowProgress, unicode), Math.max(0, end - x));
 			x = text(frame, x, y, value, { fg: segment.color, bold: segment.bold });
 		}
 	});

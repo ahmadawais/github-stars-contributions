@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createTestApp } from 'tui';
+import { createTestApp, widthOf } from 'tui';
 import * as tuiPrompt from 'tui/prompt';
 
 // The real prompts module (setup.ts mocks it for the command tests).
@@ -185,6 +185,35 @@ describe('status lines', () => {
 				''
 			].join('\n')
 		);
+	});
+
+	it('note keeps the exact clack bytes when stdout has no width (a pipe)', () => {
+		const columns = process.stdout.columns;
+		Object.defineProperty(process.stdout, 'columns', { value: undefined, configurable: true });
+		try {
+			const body = 'word '.repeat(40).trim();
+			ui.note(body, 'Description preview');
+			const lines = strip(out.join('')).split('\n');
+			expect(lines[3]).toBe(`│  ${body}  │`);
+		} finally {
+			Object.defineProperty(process.stdout, 'columns', { value: columns, configurable: true });
+		}
+	});
+
+	it('note wraps to the terminal by display width', () => {
+		const columns = process.stdout.columns;
+		Object.defineProperty(process.stdout, 'columns', { value: 40, configurable: true });
+		try {
+			ui.note(`${'word '.repeat(20)}漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字`, 'Description preview');
+			const lines = strip(out.join('')).trimEnd().split('\n');
+			expect(lines.length).toBeGreaterThan(6);
+			for (const line of lines) expect(widthOf(line), line).toBeLessThanOrEqual(40);
+			// Every body row closes at the same column as the corner above it.
+			const right = widthOf(lines[1]) - 1;
+			for (const line of lines.slice(2, -1)) expect(widthOf(line) - 1).toBe(right);
+		} finally {
+			Object.defineProperty(process.stdout, 'columns', { value: columns, configurable: true });
+		}
 	});
 
 	it('use stars in the rich UI', () => {

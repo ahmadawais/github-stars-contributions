@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createTestApp } from 'tui';
+import { createTestApp, widthOf } from 'tui';
 import { createProgress, drawProgress, WINDOW } from '../../ui/batch-progress.js';
 import type { BatchItem } from '../../commands/batch.js';
 
@@ -104,5 +104,47 @@ describe('batch progress', () => {
 		progress.apply({ kind: 'sending', indices: [1] });
 		progress.stop();
 		expect(screenOf(progress)[0]).toContain('✖ Stopped');
+	});
+
+	describe('rows at narrow widths', () => {
+		const long = 'Building delightful command-line tools with TypeScript, 漢字, and a long title';
+		const progressWithLongRows = () => {
+			const progress = createProgress(
+				items(3).map(item => ({
+					...item,
+					clientId: item.clientId && 'talk:delightful-command-line-tools-2026',
+					payload: { ...item.payload, title: long }
+				})),
+				() => 0
+			);
+			progress.apply({ kind: 'sending', indices: [1] });
+			progress.apply({
+				kind: 'result',
+				result: {
+					index: 2,
+					title: long,
+					status: 'failed',
+					method: 'POST',
+					error: 'Bad request: description too long'
+				}
+			});
+			return progress;
+		};
+
+		for (const columns of [40, 60, 100]) {
+			it(`${columns} columns: every row fits and the title column starts at the same place`, () => {
+				const screen = screenOf(progressWithLongRows(), columns);
+				for (const line of screen) expect(widthOf(line), line).toBeLessThanOrEqual(columns);
+				const starts = screen.slice(1).map(line => widthOf(line.slice(0, line.indexOf('Building'))));
+				expect(new Set(starts).size).toBe(1);
+				expect(screen.join('\n')).toContain('Bad request');
+			});
+		}
+
+		it('under 60 columns keeps only the method, so the title has room', () => {
+			const screen = screenOf(progressWithLongRows(), 40);
+			expect(screen[1]).toMatch(/#1 +PUT +Building delightful/);
+			expect(screen[1]).not.toContain('talk:');
+		});
 	});
 });

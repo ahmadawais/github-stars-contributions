@@ -38,6 +38,7 @@ import {
 import { CONTRIBUTION_TYPES, type ContributionType } from '../types.js';
 import { checkUrl, isValidClientId, toApiDate, CLIENT_ID_RULES } from '../utils/contribution.js';
 import type { PageMetadata } from '../utils/fetch-metadata.js';
+import { clampLines } from './fit.js';
 import { GH, glyph, type Hex, mix, surface, theme, typeMeta } from './palette.js';
 import { STAR_SMALL } from './star-art.js';
 import { drawStar, STAR_DONE, type StarDepth, starLook } from './star.js';
@@ -200,22 +201,6 @@ export interface PreviewInput {
 	visibility: Visibility;
 	clientId: string;
 }
-
-/** Wrapped lines, at most `max`; the last one ends with … when more were cut. */
-export const clampLines = (value: string, columns: number, max: number, ellipsis = '…'): string[] => {
-	if (max <= 0 || columns <= 0) return [];
-	const lines = value
-		.split('\n')
-		.flatMap(paragraph => (paragraph ? wrap(paragraph, columns) : ['']))
-		.map(line => truncate(line, columns, ellipsis));
-	if (lines.length <= max) return lines;
-	const kept = lines.slice(0, max);
-	kept[max - 1] = truncate(`${kept[max - 1].trimEnd()}${ellipsis}`, columns, ellipsis);
-	if (widthOf(kept[max - 1]) > columns || !kept[max - 1].endsWith(ellipsis)) {
-		kept[max - 1] = `${truncate(kept[max - 1], Math.max(0, columns - widthOf(ellipsis)), '')}${ellipsis}`;
-	}
-	return kept;
-};
 
 /** Draw the card inside `rect` (border included). Returns the rows it used. */
 export const drawPreviewCard = (frame: Frame, rect: Rect, card: PreviewInput, unicode: boolean): number => {
@@ -888,6 +873,8 @@ export const runAddForm = (options: Omit<AddFormOptions, 'onExit'>): Promise<For
 		// Stopped some other way (e.g. the terminal went away): treat it as cancelled.
 		running.done().then(() => resolve(result ?? { status: 'cancelled' }));
 	});
+
+export { clampLines };
 
 /** Display width check used by tests and callers: true when no line is wider than `columns`. */
 export const fits = (lines: string[], columns: number) => lines.every(line => widthOf(line) <= columns);

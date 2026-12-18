@@ -20,12 +20,12 @@ import {
 	text,
 	type Theme,
 	truncate,
-	widthOf,
-	wrap
+	widthOf
 } from 'tui';
 import type { Contribution } from '../types.js';
 import { isContributionType } from '../utils/contribution.js';
 import { byNewest, countsByType, countsByYear, dayOf, monthlyCounts } from '../utils/stats.js';
+import { clampLines } from './fit.js';
 import { GH, glyph, type Hex, mix, surface, theme, typeMeta } from './palette.js';
 import { isNarrow, supportsUnicode } from './motion.js';
 import { terminalInput } from './stdin.js';
@@ -274,8 +274,8 @@ export const browserApp = (contributions: Contribution[], options: BrowserOption
 
 	const drawDetail = (frame: Frame) => {
 		const { columns, rows } = frame.rect;
-		const width = Math.min(columns - 4, 78);
-		const height = Math.min(rows - 2, 18);
+		const width = Math.max(8, Math.min(columns - 4, 78));
+		const height = Math.max(5, Math.min(rows - 2, 18));
 		const rect = {
 			x: Math.floor((columns - width) / 2),
 			y: Math.floor((rows - height) / 2),
@@ -312,44 +312,52 @@ export const browserApp = (contributions: Contribution[], options: BrowserOption
 					const inner = { x: rect.x + 2, y: rect.y + 1, columns: rect.columns - 4, rows: rect.rows - 2 };
 					const style = (over: StyleInput) => on(surface.overlay, over);
 					let y = inner.y;
-					for (const line of wrap(c.title ?? '', inner.columns).slice(0, 2)) {
+					const ellipsis = unicode ? '…' : '.';
+					for (const line of clampLines(c.title ?? '', inner.columns, 2, ellipsis)) {
 						text(frame, inner.x, y++, line, style({ fg: GH.bright, bold: true }));
 					}
 					y++;
-					const field = (label: string, value: string, color: Hex = GH.fg) => {
-						if (y >= inner.y + inner.rows) return;
-						const x = text(frame, inner.x, y, label.padEnd(11), style({ fg: GH.muted }));
-						text(frame, x, y, truncate(value, inner.columns - 11), style({ fg: color }));
-						y++;
+					// Labels beside values while there is room, short ones on narrow terminals.
+					const labelWidth = inner.columns >= 36 ? 11 : 7;
+					const valueWidth = Math.max(1, inner.columns - labelWidth);
+					const field = (label: string, short: string, value: string, color: Hex = GH.fg, max = 1) => {
+						clampLines(value, valueWidth, max, ellipsis).forEach((line, i) => {
+							if (y >= inner.y + inner.rows - 1) return;
+							const name = labelWidth === 11 ? label : short;
+							if (i === 0)
+								text(frame, inner.x, y, truncate(name, labelWidth - 1, ''), style({ fg: GH.muted }));
+							text(frame, inner.x + labelWidth, y++, line, style({ fg: color }));
+						});
 					};
-					field('Date', dayOf(c), GH.green);
+					field('Date', 'Date', dayOf(c), GH.green);
 					field(
 						'Visibility',
+						'Shown',
 						c.private ? 'private (hidden on your profile)' : 'public',
 						c.private ? GH.purple : GH.fg
 					);
-					field('URL', c.url ?? '-', GH.blue);
+					field('URL', 'URL', c.url ?? '-', GH.blue, 2);
 					field(
 						'Client ID',
+						'Client',
 						c.externalId
 							? `${c.externalId} (gsc add -c ${c.externalId})`
 							: 'none (not updatable from the CLI)',
-						c.externalId ? GH.fg : GH.muted
+						c.externalId ? GH.fg : GH.muted,
+						2
 					);
-					field('Server ID', c.id ?? '', GH.muted);
+					field('Server ID', 'ID', c.id ?? '', GH.muted);
 					y++;
 					const room = inner.y + inner.rows - y - 1;
-					for (const line of wrap(String(c.description ?? '').replace(/\s+/g, ' '), inner.columns).slice(
-						0,
-						Math.max(0, room)
-					)) {
+					const description = String(c.description ?? '').replace(/\s+/g, ' ');
+					for (const line of clampLines(description, inner.columns, Math.max(0, room), ellipsis)) {
 						text(frame, inner.x, y++, line, style({ fg: GH.fg }));
 					}
 					text(
 						frame,
 						inner.x,
 						inner.y + inner.rows - 1,
-						`o open URL ${g.dot} esc close`,
+						truncate(`o open URL ${g.dot} esc close`, inner.columns),
 						style({ fg: GH.muted })
 					);
 				})

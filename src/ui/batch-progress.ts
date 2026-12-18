@@ -142,8 +142,12 @@ export const drawProgress = (frame: Frame, progress: Progress, unicode: boolean)
 						: { char: g.check, style: { fg: GH.green, bold: true } };
 		let rx = text(frame, 2, y, mark.char, mark.style);
 		rx = text(frame, rx + 1, y, `#${String(row.index).padEnd(3)}`, { fg: GH.muted });
-		const target = truncate(row.target, 22);
-		rx = text(frame, rx + 1, y, target + ' '.repeat(Math.max(0, 22 - widthOf(target))), { fg: GH.muted });
+		// The target column narrows with the terminal; under 60 columns only the method is left.
+		const targetWidth = columns >= 80 ? 22 : columns >= 60 ? 14 : 4;
+		const target = truncate(columns >= 60 ? row.target : row.target.split(' ')[0], targetWidth);
+		rx = text(frame, rx + 1, y, target + ' '.repeat(Math.max(0, targetWidth - widthOf(target))), {
+			fg: GH.muted
+		});
 		const detail = row.error ? ` ${row.error}` : row.id ? ` (${row.id})` : '';
 		const room = Math.max(0, columns - rx - 1);
 		const titleRoom = Math.max(4, room - Math.min(widthOf(detail), Math.floor(room / 2)));
