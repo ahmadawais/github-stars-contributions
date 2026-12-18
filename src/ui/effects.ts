@@ -7,7 +7,6 @@ import { supportsUnicode } from './motion.js';
 import { starDepth } from './star.js';
 import { play } from './play.js';
 import { burstScene, introScene, showerScene } from './scenes.js';
-import { renderCard, type CardInput } from './card.js';
 
 const columns = () => process.stdout.columns ?? 80;
 
@@ -30,13 +29,4 @@ export const celebrate = async (message: string, kind: 'burst' | 'shower', rich:
 			? burstScene(message, unicode, starDepth(process.env, unicode), columns())
 			: showerScene(message, unicode)
 	);
-};
-
-/** Print the preview card of a contribution. */
-export const showCard = (card: CardInput, rich: boolean) => {
-	if (!rich) return;
-	const width = Math.min(72, columns() - 2);
-	console.log('');
-	for (const line of renderCard(card, width, supportsUnicode())) console.log(line);
-	console.log('');
 };

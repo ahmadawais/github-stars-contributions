@@ -4,7 +4,11 @@ import { getISODate } from '../utils/date.js';
 import { fetchMetadata } from '../utils/fetch-metadata.js';
 import * as ui from '../ui/prompts.js';
 import { canAnimate } from '../ui/motion.js';
-import { celebrate, showCard, showIntro } from '../ui/effects.js';
+import { showIntro } from '../ui/effects.js';
+import { supportsUnicode } from '../ui/motion.js';
+import { starDepth } from '../ui/star.js';
+import { runAddForm, type AddFormValues, type SubmitOutcome } from '../ui/add-form.js';
+import type { ContributionsApi } from '../utils/client.js';
 import {
 	buildPayload,
 	checkType,
@@ -15,7 +19,7 @@ import {
 	toApiDate
 } from '../utils/contribution.js';
 import { CONTRIBUTION_TYPES } from '../types.js';
-import type { AddOptions, ContributionType } from '../types.js';
+import type { AddOptions, ContributionPayload, ContributionType } from '../types.js';
 
 const fail = (message: string): never => {
 	console.error(chalk.red(`Error: ${message}`));
@@ -31,6 +35,101 @@ const cancelled = (): never => {
 const guard = <T>(value: T | null): T => {
 	if (value === null) cancelled();
 	return value as T;
+};
+
+/** POST a new contribution, or PUT it by client ID. The spinner is the caller's. */
+const send = async (api: ContributionsApi, payload: ContributionPayload, clientId?: string): Promise<SubmitOutcome> => {
+	let sent: SubmitOutcome;
+	if (clientId) {
+		const response = await api.send<unknown>(`/${encodeURIComponent(clientId)}`, {
+			method: 'PUT',
+			body: JSON.stringify(payload)
+		});
+		const record = recordsFrom(response.data)[0];
+		const verb = response.status === 201 ? 'Created' : 'Updated';
+		sent = {
+			verb,
+			message: `✓ ${verb} contribution! ID: ${record?.id ?? '?'} (client ID: ${clientId})`
+		};
+	} else {
+		const response = await api.send<unknown>('', {
+			method: 'POST',
+			body: JSON.stringify({ data: [payload] })
+		});
+		const record = recordsFrom(response.data)[0];
+		sent = {
+			verb: 'Added',
+			message: `✓ Added contribution! ID: ${record?.id ?? '?'}`
+		};
+	}
+	if (payload.private) sent.message += ' [private]';
+	return sent;
+};
+
+/** The form's starting values, from the flags. */
+export const formStart = (options: AddOptions) => {
+	const raw = options.type?.trim() ?? '';
+	const split = raw.toUpperCase() === 'VIDEO_PODCAST';
+	const given = raw && !split ? checkType(raw) : undefined;
+	const clientId = options.clientId?.trim() ?? '';
+	const initial: AddFormValues = {
+		type: given?.ok ? given.type : '',
+		url: options.url ?? '',
+		date: options.date || getISODate(),
+		title: options.title ?? '',
+		description: options.description ?? '',
+		visibility: options.private ? 'private' : options.public ? 'public' : clientId ? 'keep' : 'public',
+		clientId
+	};
+	const types: readonly ContributionType[] = split ? ['VIDEO', 'PODCAST'] : CONTRIBUTION_TYPES;
+	const typeNote = split
+		? 'VIDEO_PODCAST was split: pick VIDEO or PODCAST'
+		: given && !given.ok
+			? given.error
+			: undefined;
+	return { initial, types, typeNote };
+};
+
+/** `private` to send for the form's visibility, matching what the prompt flow sends. */
+const privateFor = (values: AddFormValues, options: AddOptions): boolean | undefined => {
+	if (values.visibility === 'private') return true;
+	if (values.visibility === 'keep') return undefined;
+	// Public: say so explicitly when updating, or when -P asked for it.
+	return values.clientId.trim() || options.public ? false : undefined;
+};
+
+/** The rich path: one full-screen form, then a single summary line. */
+const addWithForm = async (options: AddOptions) => {
+	await showIntro(true);
+	// Ask for a missing token now, inline, before the alternate screen takes over.
+	const api = await restClient();
+	const unicode = supportsUnicode();
+	const { initial, types, typeNote } = formStart(options);
+
+	const result = await runAddForm({
+		initial,
+		types,
+		typeNote,
+		unicode,
+		depth: starDepth(process.env, unicode),
+		fetchMetadata,
+		submit: async values => {
+			const payload = buildPayload({
+				type: values.type as ContributionType,
+				title: values.title,
+				description: values.description,
+				url: values.url,
+				date: values.date.trim(),
+				private: privateFor(values, options)
+			});
+			const { verb, message } = await send(api, payload, values.clientId.trim() || undefined);
+			return { verb, message };
+		}
+	});
+
+	if (result.status === 'cancelled') cancelled();
+	if (result.status === 'error') throw result.error;
+	if (result.status === 'done') console.log(chalk.green(result.outcome.message));
 };
 
 export const add = async (options: AddOptions) => {
@@ -55,11 +154,11 @@ export const add = async (options: AddOptions) => {
 
 	const rich = isInteractive && canAnimate({ interactive: isInteractive, animation: options.animation });
 	ui.setRichStyle(rich);
-	/** "[2/6] " before each question in the rich UI. */
-	const step = (n: number) => (rich ? `[${n}/6] ` : '');
+	if (rich) return addWithForm(options);
+	// From here on: the plain prompt flow (or -x), byte for byte what it always printed.
 
 	if (isInteractive) {
-		await showIntro(rich);
+		await showIntro(false);
 		ui.intro('ADD CONTRIBUTION');
 		ui.info('Help us understand the community contributions you have made over the past 12 months.');
 
@@ -69,7 +168,7 @@ export const add = async (options: AddOptions) => {
 			// Deprecated alias: the API split it into VIDEO and PODCAST.
 			type = guard(
 				await ui.select<ContributionType>({
-					message: `${step(1)}VIDEO_PODCAST was split. Is this a VIDEO or a PODCAST?`,
+					message: `VIDEO_PODCAST was split. Is this a VIDEO or a PODCAST?`,
 					items: [
 						{ value: 'VIDEO', label: 'VIDEO' },
 						{ value: 'PODCAST', label: 'PODCAST' }
@@ -80,7 +179,7 @@ export const add = async (options: AddOptions) => {
 			if (given && !given.ok) ui.warn(given.error);
 			type = guard(
 				await ui.select<ContributionType>({
-					message: `${step(1)}Select contribution type`,
+					message: `Select contribution type`,
 					initialValue: given?.ok ? given.type : undefined,
 					items: CONTRIBUTION_TYPES.map(t => ({ value: t, label: t }))
 				})
@@ -89,7 +188,7 @@ export const add = async (options: AddOptions) => {
 
 		url = guard(
 			await ui.text({
-				message: `${step(2)}Enter URL`,
+				message: `Enter URL`,
 				placeholder: 'https://...',
 				initialValue: options.url ?? '',
 				validate: value => checkUrl(value)
@@ -98,14 +197,14 @@ export const add = async (options: AddOptions) => {
 
 		let metadata = { title: '', description: '', date: '' };
 		if (url) {
-			const spinner = ui.spinner('Fetching metadata...', { animate: rich });
+			const spinner = ui.spinner('Fetching metadata...', { animate: false });
 			metadata = await fetchMetadata(url);
 			spinner.succeed('Metadata fetched!');
 		}
 
 		date = guard(
 			await ui.text({
-				message: `${step(3)}Enter date (YYYY-MM-DD)`,
+				message: `Enter date (YYYY-MM-DD)`,
 				initialValue: metadata.date || options.date || getISODate(),
 				validate: value => {
 					if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !toApiDate(value)) {
@@ -117,7 +216,7 @@ export const add = async (options: AddOptions) => {
 
 		title = guard(
 			await ui.text({
-				message: `${step(4)}Enter title`,
+				message: `Enter title`,
 				initialValue: options.title || metadata.title,
 				validate: value => {
 					if (!value || !value.trim()) return 'Title is required';
@@ -135,7 +234,7 @@ export const add = async (options: AddOptions) => {
 
 		description = guard(
 			await ui.text({
-				message: `${step(5)}Enter description`,
+				message: `Enter description`,
 				initialValue: options.description || descriptionPreview,
 				validate: value => {
 					if (!value || !value.trim()) return 'Description is required';
@@ -148,7 +247,7 @@ export const add = async (options: AddOptions) => {
 				// Updating via client ID: default to keeping the current visibility.
 				const visibility = guard(
 					await ui.select<'keep' | 'public' | 'private'>({
-						message: `${step(6)}Visibility`,
+						message: `Visibility`,
 						initialValue: 'keep',
 						items: [
 							{ value: 'keep', label: 'Keep current', hint: 'public if this creates a new contribution' },
@@ -161,15 +260,13 @@ export const add = async (options: AddOptions) => {
 			} else {
 				const makePrivate = guard(
 					await ui.confirm({
-						message: `${step(6)}Make this contribution private? (hidden on your public profile)`,
+						message: `Make this contribution private? (hidden on your public profile)`,
 						initialValue: false
 					})
 				);
 				isPrivate = makePrivate ? true : undefined;
 			}
 		}
-
-		showCard({ type, title, description, url, date, private: isPrivate, clientId: options.clientId }, rich);
 
 		const shouldSubmit = await ui.confirm({
 			message: 'Submit this contribution?'
@@ -199,41 +296,20 @@ export const add = async (options: AddOptions) => {
 
 	const api = await restClient();
 	const spinner = ui.spinner(options.clientId ? 'Saving contribution...' : 'Adding contribution...', {
-		animate: rich
+		animate: false
 	});
 
-	let message: string;
-	let headline: string;
+	let sent: SubmitOutcome;
 	try {
-		if (options.clientId) {
-			const response = await api.send<unknown>(`/${encodeURIComponent(options.clientId)}`, {
-				method: 'PUT',
-				body: JSON.stringify(payload)
-			});
-			const record = recordsFrom(response.data)[0];
-			const verb = response.status === 201 ? 'Created' : 'Updated';
-			spinner.succeed(`Contribution ${verb.toLowerCase()}!`);
-			headline = `${verb} on your GitHub Stars profile!`;
-			message = `✓ ${verb} contribution! ID: ${record?.id ?? '?'} (client ID: ${options.clientId})`;
-		} else {
-			const response = await api.send<unknown>('', {
-				method: 'POST',
-				body: JSON.stringify({ data: [payload] })
-			});
-			const record = recordsFrom(response.data)[0];
-			spinner.succeed('Contribution added!');
-			headline = 'Added to your GitHub Stars profile!';
-			message = `✓ Added contribution! ID: ${record?.id ?? '?'}`;
-		}
+		sent = await send(api, payload, options.clientId);
+		spinner.succeed(options.clientId ? `Contribution ${sent.verb.toLowerCase()}!` : 'Contribution added!');
 	} catch (error) {
 		spinner.fail('Could not save the contribution.');
 		throw error;
 	}
-
-	if (payload.private) message += ' [private]';
+	const { message } = sent;
 
 	if (isInteractive) {
-		await celebrate(headline, 'burst', rich);
 		if (!options.clientId) {
 			ui.info(
 				chalk.dim('Tip: add with --client-id <id> to be able to update a contribution from the CLI later.')

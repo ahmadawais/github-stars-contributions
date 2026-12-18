@@ -32,8 +32,13 @@ vi.mock('../../ui/motion.js', async importOriginal => {
 
 vi.mock('../../ui/effects.js', () => ({
 	showIntro: vi.fn(async () => {}),
-	celebrate: vi.fn(async () => {}),
-	showCard: vi.fn()
+	celebrate: vi.fn(async () => {})
+}));
+
+// The form itself is tested in src/__tests__/ui/add-form.test.ts. Here a test plays the user:
+// it gets the options, calls submit (which hits the mocked API) and picks how the form exits.
+vi.mock('../../ui/add-form.js', () => ({
+	runAddForm: vi.fn()
 }));
 
 vi.mock('../../ui/list-browser.js', () => ({
@@ -48,7 +53,9 @@ vi.mock('../../ui/batch-progress.js', () => ({
 	}))
 }));
 
-const { add } = await import('../../commands/add.js');
+const { add, formStart } = await import('../../commands/add.js');
+const { runAddForm } = await import('../../ui/add-form.js');
+type FormOptions = Parameters<typeof runAddForm>[0];
 const { list } = await import('../../commands/list.js');
 const { batch } = await import('../../commands/batch.js');
 const { browseContributions } = await import('../../ui/list-browser.js');
@@ -60,16 +67,6 @@ const printed = () =>
 		.mocked(console.log)
 		.mock.calls.map(call => String(call[0]))
 		.join('\n');
-
-const answerAdd = () => {
-	vi.mocked(ui.select).mockResolvedValueOnce('SPEAKING');
-	vi.mocked(ui.text)
-		.mockResolvedValueOnce('https://example.com/talk')
-		.mockResolvedValueOnce('2026-05-10')
-		.mockResolvedValueOnce('My talk')
-		.mockResolvedValueOnce('About it');
-	vi.mocked(ui.confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-};
 
 describe('rich UI', () => {
 	beforeEach(() => {
@@ -91,48 +88,172 @@ describe('rich UI', () => {
 			mockContributionsApi.send.mockResolvedValue({ status: 201, data: { data: [{ id: 'new-1' }] } });
 		});
 
-		it('plays the intro, numbers the steps, previews the card and celebrates', async () => {
-			answerAdd();
+		const values = (over: Partial<FormOptions['initial']> = {}): FormOptions['initial'] => ({
+			type: 'SPEAKING',
+			url: 'https://example.com/talk',
+			date: '2026-05-10',
+			title: 'My talk',
+			description: 'About it',
+			visibility: 'public',
+			clientId: '',
+			...over
+		});
+
+		/** The user fills the form with `filled` and submits it. */
+		const submitWith = (filled: FormOptions['initial']) =>
+			vi.mocked(runAddForm).mockImplementationOnce(async options => {
+				try {
+					return { status: 'done', outcome: await options.submit(filled) };
+				} catch (error) {
+					return { status: 'error', error };
+				}
+			});
+
+		const sentBody = () => JSON.parse(String(mockContributionsApi.send.mock.calls[0][1].body));
+
+		it('plays the intro, opens the form, POSTs and prints one summary line', async () => {
+			submitWith(values());
 			await add({ interactive: true });
 
 			expect(effects.showIntro).toHaveBeenCalledWith(true);
 			expect(ui.setRichStyle).toHaveBeenCalledWith(true);
-			expect(vi.mocked(ui.select).mock.calls[0][0].message).toBe('[1/6] Select contribution type');
-			expect(vi.mocked(ui.text).mock.calls.map(call => call[0].message)).toEqual([
-				'[2/6] Enter URL',
-				'[3/6] Enter date (YYYY-MM-DD)',
-				'[4/6] Enter title',
-				'[5/6] Enter description'
-			]);
-			expect(effects.showCard).toHaveBeenCalledWith(
-				expect.objectContaining({ type: 'SPEAKING', title: 'My talk', url: 'https://example.com/talk' }),
-				true
-			);
-			expect(ui.spinner).toHaveBeenCalledWith('Adding contribution...', { animate: true });
-			expect(effects.celebrate).toHaveBeenCalledWith('Added to your GitHub Stars profile!', 'burst', true);
-			expect(ui.outro).toHaveBeenCalledWith(expect.stringContaining('new-1'));
-		});
-
-		it('celebrates "Updated" for a PUT that updated', async () => {
-			mockContributionsApi.send.mockResolvedValue({ status: 200, data: { data: [{ id: 'srv-1' }] } });
-			vi.mocked(ui.select).mockResolvedValueOnce('SPEAKING').mockResolvedValueOnce('keep');
-			vi.mocked(ui.text)
-				.mockResolvedValueOnce('https://example.com/talk')
-				.mockResolvedValueOnce('2026-05-10')
-				.mockResolvedValueOnce('My talk')
-				.mockResolvedValueOnce('About it');
-			vi.mocked(ui.confirm).mockResolvedValueOnce(true);
-
-			await add({ interactive: true, clientId: 'my-talk' });
-
-			expect(effects.celebrate).toHaveBeenCalledWith('Updated on your GitHub Stars profile!', 'burst', true);
-		});
-
-		it('does not celebrate when the API fails', async () => {
-			answerAdd();
-			mockContributionsApi.send.mockRejectedValue(new Error('Bad request (400)'));
-			await expect(add({ interactive: true })).rejects.toThrow('Bad request');
+			// No prompt flow, no spinner and no separate burst: the form does all of that.
+			expect(ui.select).not.toHaveBeenCalled();
+			expect(ui.text).not.toHaveBeenCalled();
+			expect(ui.spinner).not.toHaveBeenCalled();
 			expect(effects.celebrate).not.toHaveBeenCalled();
+			expect(mockContributionsApi.send).toHaveBeenCalledWith('', expect.objectContaining({ method: 'POST' }));
+			expect(sentBody()).toEqual({
+				data: [
+					{
+						type: 'SPEAKING',
+						title: 'My talk',
+						description: 'About it',
+						url: 'https://example.com/talk',
+						date: '2026-05-10T00:00:00.000Z'
+					}
+				]
+			});
+			expect(console.log).toHaveBeenCalledTimes(1);
+			expect(printed()).toContain('✓ Added contribution! ID: new-1');
+		});
+
+		it('asks for the token before the form takes the screen', async () => {
+			const order: string[] = [];
+			vi.mocked(getToken).mockImplementationOnce(async () => {
+				order.push('token');
+				return 'mock-token';
+			});
+			const { restClient } = await import('../../utils/client.js');
+			vi.mocked(restClient).mockImplementationOnce(async () => {
+				order.push('client');
+				return mockContributionsApi;
+			});
+			vi.mocked(runAddForm).mockImplementationOnce(async () => {
+				order.push('form');
+				return { status: 'cancelled' };
+			});
+			await expect(add({ interactive: true })).rejects.toThrow('process.exit');
+			expect(order).toEqual(['client', 'form']);
+		});
+
+		it('passes the form fetchMetadata and the terminal look', async () => {
+			vi.mocked(runAddForm).mockResolvedValueOnce({ status: 'cancelled' });
+			await expect(add({ interactive: true })).rejects.toThrow('process.exit');
+			const options = vi.mocked(runAddForm).mock.calls[0][0];
+			expect(typeof options.fetchMetadata).toBe('function');
+			expect(typeof options.unicode).toBe('boolean');
+			expect(options.depth).toMatch(/truecolor|256|plain/);
+		});
+
+		it('PUTs by the client ID typed in the form and says Updated', async () => {
+			mockContributionsApi.send.mockResolvedValue({ status: 200, data: { data: [{ id: 'srv-1' }] } });
+			submitWith(values({ clientId: 'my-talk', visibility: 'keep' }));
+			await add({ interactive: true });
+
+			expect(mockContributionsApi.send).toHaveBeenCalledWith(
+				'/my-talk',
+				expect.objectContaining({ method: 'PUT' })
+			);
+			expect(sentBody()).not.toHaveProperty('private');
+			expect(printed()).toContain('✓ Updated contribution! ID: srv-1 (client ID: my-talk)');
+		});
+
+		it('sends private: true for Private and marks the summary', async () => {
+			submitWith(values({ visibility: 'private' }));
+			await add({ interactive: true });
+			expect(sentBody().data[0].private).toBe(true);
+			expect(printed()).toContain('[private]');
+		});
+
+		it('Public sends private: false only when updating or with -P', async () => {
+			submitWith(values({ clientId: 'c1', visibility: 'public' }));
+			await add({ interactive: true });
+			expect(sentBody().private).toBe(false);
+
+			mockContributionsApi.send.mockClear();
+			submitWith(values({ visibility: 'public' }));
+			await add({ interactive: true, public: true });
+			expect(sentBody().data[0].private).toBe(false);
+		});
+
+		it('cancel prints the clack cancel line and exits 0', async () => {
+			vi.mocked(runAddForm).mockResolvedValueOnce({ status: 'cancelled' });
+			await expect(add({ interactive: true })).rejects.toThrow('process.exit');
+			expect(ui.cancel).toHaveBeenCalledWith('Operation cancelled.');
+			expect(process.exit).toHaveBeenCalledWith(0);
+			expect(mockContributionsApi.send).not.toHaveBeenCalled();
+		});
+
+		it('rethrows an API failure after the form closes, so the 401 flow still runs', async () => {
+			mockContributionsApi.send.mockRejectedValue(new Error('Bad request (400)'));
+			submitWith(values());
+			await expect(add({ interactive: true })).rejects.toThrow('Bad request');
+			expect(console.log).not.toHaveBeenCalled();
+		});
+
+		describe('formStart', () => {
+			it('fills the form from the flags', () => {
+				const { initial, types, typeNote } = formStart({
+					type: 'blogpost',
+					url: 'https://x.dev',
+					date: '2026-01-02',
+					title: 'T',
+					description: 'D',
+					private: true
+				});
+				expect(initial).toEqual({
+					type: 'BLOGPOST',
+					url: 'https://x.dev',
+					date: '2026-01-02',
+					title: 'T',
+					description: 'D',
+					visibility: 'private',
+					clientId: ''
+				});
+				expect(types).toHaveLength(9);
+				expect(typeNote).toBeUndefined();
+			});
+
+			it('-c keeps the current visibility by default; -P makes it public', () => {
+				expect(formStart({ clientId: 'abc' }).initial.visibility).toBe('keep');
+				expect(formStart({ clientId: 'abc', public: true }).initial.visibility).toBe('public');
+				expect(formStart({}).initial.visibility).toBe('public');
+				expect(formStart({}).initial.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+			});
+
+			it('VIDEO_PODCAST offers only VIDEO and PODCAST, with a note', () => {
+				const { initial, types, typeNote } = formStart({ type: 'video_podcast' });
+				expect(initial.type).toBe('');
+				expect(types).toEqual(['VIDEO', 'PODCAST']);
+				expect(typeNote).toContain('VIDEO_PODCAST was split');
+			});
+
+			it('an unknown -t leaves Type empty and says why', () => {
+				const { initial, typeNote } = formStart({ type: 'NOPE' });
+				expect(initial.type).toBe('');
+				expect(typeNote).toBeTruthy();
+			});
 		});
 
 		it('-x stays plain even in a terminal: no intro, no steps, no card, no celebration', async () => {
@@ -145,7 +266,7 @@ describe('rich UI', () => {
 				description: 'D'
 			});
 			expect(effects.showIntro).not.toHaveBeenCalled();
-			expect(effects.showCard).not.toHaveBeenCalled();
+			expect(runAddForm).not.toHaveBeenCalled();
 			expect(effects.celebrate).not.toHaveBeenCalled();
 			expect(ui.spinner).toHaveBeenCalledWith('Adding contribution...', { animate: false });
 			expect(printed()).toContain('✓ Added contribution! ID: new-1');

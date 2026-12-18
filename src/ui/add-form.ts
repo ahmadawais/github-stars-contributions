@@ -160,16 +160,17 @@ export const Choice = definePrimitive({
 			keys: (key, part) => {
 				const items = part.props.items;
 				if (items.length === 0) return false;
-				const current = Math.max(
-					0,
-					items.findIndex(item => item.value === part.state.value.get())
-				);
+				const current = items.findIndex(item => item.value === part.state.value.get());
 				const char = key.name === 'char' && !key.ctrl && !key.alt ? key.text : '';
 				let by = 0;
 				if (key.name === 'left' || char === 'h') by = -1;
 				else if (key.name === 'right' || char === 'l' || char === ' ') by = 1;
 				if (by === 0) return false;
-				const next = items[(current + by + items.length) % items.length];
+				// Nothing picked yet: → takes the first item, ← the last.
+				const next =
+					current < 0
+						? items[by > 0 ? 0 : items.length - 1]
+						: items[(current + by + items.length) % items.length];
 				part.state.value.set(next.value, 'item-press', key);
 				return true;
 			},
@@ -298,6 +299,9 @@ const firstParagraph = (value: string) => value.split(/\n\s*\n/)[0]?.trim() ?? '
 
 type Phase = 'editing' | 'confirm' | 'saving' | 'done';
 
+/** Rows the form leaves for the preview card under it, when it can. */
+const PREVIEW_MIN = 8;
+
 const formTheme: Theme = { ...theme, surface: { bg: GH.raised, fg: GH.bright } };
 
 const on = (base: StyleInput, over: StyleInput) => mergeStyles(base, over);
@@ -320,6 +324,7 @@ export const addFormApp = (options: AddFormOptions) => {
 		outcome: null as SubmitOutcome | null,
 		toast: ''
 	};
+	const cursorToEnd = new Set<FieldId>();
 	let lastFetched = '';
 	let dateEdited = false;
 	let redraw = () => {};
@@ -381,17 +386,22 @@ export const addFormApp = (options: AddFormOptions) => {
 		return { value: type, label: `${unicode ? meta.icon : `[${meta.ascii}]`} ${type}`, color: meta.color };
 	});
 
+	/** Focus a field from code. tui does not always call onFocus for that, so track it here too. */
+	const focusTo = (frame: Frame, id: FieldId) => {
+		frame.focus(id);
+		state.focus = id;
+	};
+
 	const focusField = (frame: Frame, by: number) => {
 		const index = FIELDS.findIndex(field => field.id === state.focus);
-		const next = FIELDS[(index + by + FIELDS.length) % FIELDS.length];
-		frame.focus(next.id);
+		focusTo(frame, FIELDS[(index + by + FIELDS.length) % FIELDS.length].id);
 	};
 
 	const trySubmit = (frame: Frame) => {
 		state.submitted = true;
 		const first = FIELDS.find(field => problems()[field.id]);
 		if (first) {
-			frame.focus(first.id);
+			focusTo(frame, first.id);
 			state.toast = `${Object.keys(problems()).length} to fix before submitting`;
 			return;
 		}
@@ -442,15 +452,23 @@ export const addFormApp = (options: AddFormOptions) => {
 					else focusField(frame, 1);
 					frame.redraw();
 				},
+				// Focus callbacks are not change callbacks: redraw so the pointer and errors follow.
 				onFocus: () => {
 					state.focus = field.id;
+					cursorToEnd.add(field.id);
+					frame.redraw();
 				},
 				onBlur: () => {
 					touched.add(field.id);
 					if (field.id === 'url') fetchMeta();
+					frame.redraw();
 				}
 			},
-			root => Textarea.Field(root, rect)
+			root => {
+				// Arriving in a field (often filled from flags or the page) types after its text.
+				if (cursorToEnd.delete(field.id)) root.state.cursor = root.state.value.get().length;
+				Textarea.Field(root, rect);
+			}
 		);
 		const total = value ? wrapTextRows(value, rect.columns).length : 0;
 		if (!focused && value) {
@@ -473,7 +491,7 @@ export const addFormApp = (options: AddFormOptions) => {
 	};
 
 	const drawForm = (frame: Frame, rect: Rect, compact: boolean): number => {
-		const labelWidth = compact ? 8 : 14;
+		const labelWidth = compact ? 8 : 15;
 		const fieldX = rect.x + labelWidth;
 		const fieldWidth = Math.max(4, rect.columns - labelWidth);
 		const descriptionMax = Math.max(3, Math.min(FIELDS[4].maxRows, rect.rows - 12));
@@ -508,8 +526,12 @@ export const addFormApp = (options: AddFormOptions) => {
 						},
 						onFocus: () => {
 							state.focus = field.id;
+							frame.redraw();
 						},
-						onBlur: () => touched.add(field.id)
+						onBlur: () => {
+							touched.add(field.id);
+							frame.redraw();
+						}
 					},
 					root => Choice.Field(root, fieldRect)
 				);
@@ -730,7 +752,9 @@ export const addFormApp = (options: AddFormOptions) => {
 		const { columns, rows } = frame.rect;
 		paint(frame, frame.rect, surface.background);
 		const compact = columns < 60;
-		const tall = !compact && rows >= 32 && depth !== 'plain' && unicode;
+		const sideBySide = columns >= 100;
+		// The big star only beside a preview: under 100 columns the rows go to the preview.
+		const tall = sideBySide && rows >= 32 && depth !== 'plain' && unicode;
 		const top = drawHeader(frame, tall);
 		const bottom = rows - 1;
 		const page = {
@@ -741,7 +765,7 @@ export const addFormApp = (options: AddFormOptions) => {
 		};
 		const card: PreviewInput = { ...values, type: values.type };
 
-		if (columns >= 100) {
+		if (sideBySide) {
 			const formWidth = Math.floor(page.columns * 0.58);
 			const form = { ...page, columns: formWidth };
 			drawForm(frame, form, compact);
@@ -749,7 +773,8 @@ export const addFormApp = (options: AddFormOptions) => {
 			preview.rows = Math.min(page.rows, previewHeight(card, preview.columns));
 			drawPreviewCard(frame, preview, card, unicode);
 		} else {
-			const used = drawForm(frame, page, compact);
+			// Leave the preview a few rows: the gaps between fields go first.
+			const used = drawForm(frame, { ...page, rows: Math.max(1, page.rows - PREVIEW_MIN) }, compact);
 			const rest = page.rows - used;
 			const preview = { x: page.x, y: page.y + used, columns: page.columns, rows: 0 };
 			preview.rows = Math.min(rest, previewHeight(card, preview.columns));
@@ -840,6 +865,9 @@ export const addFormApp = (options: AddFormOptions) => {
 		return false;
 	};
 
+	// Flags can bring a URL: read its page straight away, as leaving the URL field would.
+	if (values.url.trim()) fetchMeta();
+
 	const app: AppOptions = { view, keys, theme: formTheme, ...(unicode ? {} : { glyphs: asciiGlyphs }) };
 	return { app, state };
 };
@@ -857,9 +885,8 @@ export const runAddForm = (options: Omit<AddFormOptions, 'onExit'>): Promise<For
 			}
 		});
 		running = runApp({ ...app, output: process.stdout, input: terminalInput() });
-		running
-			.done()
-			.then(code => resolve(result ?? (code === 0 ? { status: 'cancelled' } : { status: 'cancelled' })));
+		// Stopped some other way (e.g. the terminal went away): treat it as cancelled.
+		running.done().then(() => resolve(result ?? { status: 'cancelled' }));
 	});
 
 /** Display width check used by tests and callers: true when no line is wider than `columns`. */
