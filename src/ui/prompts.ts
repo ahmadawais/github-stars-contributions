@@ -360,8 +360,9 @@ export const spinner = (message: string, { animate = false }: { animate?: boolea
 			update: next => {
 				label = next;
 			},
-			succeed: ending => end(stream.isTTY ? chalk.green(g.check) : g.check, ending),
-			fail: ending => end(stream.isTTY ? chalk.red(g.cross) : g.cross, ending),
+			// Coloured whenever chalk has colour (e.g. FORCE_COLOR in a pipe), as ora's symbols were.
+			succeed: ending => end(chalk.green(g.check), ending),
+			fail: ending => end(chalk.red(g.cross), ending),
 			stop: () => {
 				ended = true;
 			}
