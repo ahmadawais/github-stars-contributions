@@ -10,7 +10,7 @@ Built by [Ahmad Awais](https://x.com/_AhmadAwais/), who teaches CLI automation a
 
 <small>
 
-_Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Before 5.0.0 they used [Emoji-log](https://github.com/ahmadawais/Emoji-Log)._
+_Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Up to 5.0.0 they used [Emoji-log](https://github.com/ahmadawais/Emoji-Log)._
 
 </small>
 
