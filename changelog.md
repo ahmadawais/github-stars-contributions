@@ -334,7 +334,7 @@ _Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Up
 
 ## License & Conduct
 
-- MIT © [Ahmad Awais](https://twitter.com/_AhmadAwais/)
+- MIT © [Ahmad Awais](https://x.com/_AhmadAwais/)
 - [Code of Conduct](code-of-conduct.md)
 
 <br>

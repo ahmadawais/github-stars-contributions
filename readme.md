@@ -438,7 +438,7 @@ The [screenshot above](#year-in-review) shows the panel in a terminal.
 ## License & Conduct
 
 - Thanks to the GitHub team for the awesome contributions API.
-- MIT © [Ahmad Awais](https://twitter.com/_AhmadAwais/).
+- MIT © [Ahmad Awais](https://x.com/_AhmadAwais/).
 - [Code of Conduct](code-of-conduct.md).
 
 <br>
@@ -450,12 +450,12 @@ The [screenshot above](#year-in-review) shows the panel in a terminal.
 
 <div align="left">
     <p><a href="https://github.com/ahmadawais"><img alt="GitHub @AhmadAwais" align="center" src="https://img.shields.io/badge/GITHUB-gray.svg?colorB=191D20&style=for-the-badge" /></a>&nbsp;<small><strong>(follow)</strong> To stay up to date on free & open-source software</small></p>
-    <p><a href="https://twitter.com/_AhmadAwais/"><img alt="Twitter @_AhmadAwais" align="center" src="https://img.shields.io/badge/X/TWITTER-gray.svg?colorB=191D20&style=for-the-badge" /></a>&nbsp;<small><strong>(follow)</strong> To get #OneDevMinute daily hot tips & trolls</small></p>
+    <p><a href="https://x.com/_AhmadAwais/"><img alt="X @_AhmadAwais" align="center" src="https://img.shields.io/badge/X-gray.svg?colorB=191D20&style=for-the-badge" /></a>&nbsp;<small><strong>(follow)</strong> To get #OneDevMinute daily hot tips & trolls</small></p>
     <p><a href="https://www.youtube.com/AhmadAwais"><img alt="YouTube AhmadAwais" align="center" src="https://img.shields.io/badge/YOUTUBE-gray.svg?colorB=191D20&style=for-the-badge" /></a>&nbsp;<small><strong>(subscribe)</strong> To tech talks & #OneDevMinute videos</small></p>
     <p><a href="https://AhmadAwais.com/"><img alt="Blog: AhmadAwais.com" align="center" src="https://img.shields.io/badge/MY%20BLOG-gray.svg?colorB=191D20&style=for-the-badge" /></a>&nbsp;<small><strong>(read)</strong> In-depth & long form technical articles</small></p>
     <p><a href="https://www.linkedin.com/in/_AhmadAwais/"><img alt="LinkedIn @_AhmadAwais" align="center" src="https://img.shields.io/badge/LINKEDIN-gray.svg?colorB=191D20&style=for-the-badge" /></a>&nbsp;<small><strong>(connect)</strong> On the LinkedIn profile y'all</small></p>
 </div>
 
 [repo]: https://github.com/AhmadAwais/github-stars-contributions
-[t]: https://twitter.com/_AhmadAwais/
+[t]: https://x.com/_AhmadAwais/
 [n]: https://nodecli.com/?utm_source=FOSS&utm_medium=FOSS&utm_campaign=github-stars-contributions
