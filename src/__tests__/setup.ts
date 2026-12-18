@@ -19,30 +19,21 @@ vi.mock('open', () => ({
 	default: vi.fn()
 }));
 
-vi.mock('ora', () => ({
-	default: vi.fn(() => ({
-		start: vi.fn().mockReturnThis(),
-		succeed: vi.fn().mockReturnThis(),
-		fail: vi.fn().mockReturnThis(),
-		stop: vi.fn().mockReturnThis()
-	}))
-}));
-
-vi.mock('@clack/prompts', () => ({
+// The CLI's prompts (built on tui). Tests answer them with mockResolvedValue; null = canceled.
+// src/__tests__/ui/prompts.test.ts tests the real module.
+vi.mock('../ui/prompts.js', () => ({
+	text: vi.fn(),
+	select: vi.fn(),
+	confirm: vi.fn(),
+	password: vi.fn(),
+	spinner: vi.fn(() => ({ update: vi.fn(), succeed: vi.fn(), fail: vi.fn(), stop: vi.fn() })),
 	intro: vi.fn(),
 	outro: vi.fn(),
-	cancel: vi.fn(),
-	isCancel: vi.fn(() => false),
+	info: vi.fn(),
+	warn: vi.fn(),
 	note: vi.fn(),
-	log: {
-		info: vi.fn(),
-		warn: vi.fn(),
-		error: vi.fn()
-	},
-	select: vi.fn(),
-	text: vi.fn(),
-	password: vi.fn(),
-	confirm: vi.fn()
+	cancel: vi.fn(),
+	setRichStyle: vi.fn()
 }));
 
 // Safety net: tests must never reach the live GitHub Stars API.

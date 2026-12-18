@@ -1,9 +1,10 @@
 import { readFile } from 'fs/promises';
-import * as clack from '@clack/prompts';
 import chalk from 'chalk';
-import ora from 'ora';
 import { restClient, UnauthorizedError } from '../utils/client.js';
-import { banner } from '../utils/banner.js';
+import { getToken } from '../utils/token.js';
+import * as ui from '../ui/prompts.js';
+import { canAnimate, supportsUnicode } from '../ui/motion.js';
+import { celebrate, showIntro } from '../ui/effects.js';
 import {
 	buildPayload,
 	checkType,
@@ -45,6 +46,15 @@ export interface BatchResult {
 	method: 'PUT' | 'POST';
 	id?: string;
 	error?: string;
+}
+
+/** What `runBatch` reports while it works: requests going out, and each item's result. */
+export type BatchProgress = { kind: 'sending'; indices: number[] } | { kind: 'result'; result: BatchResult };
+
+export interface RunBatchOptions {
+	dryRun?: boolean;
+	/** Called as requests go out and results come back. Without it, a spinner shows instead. */
+	onProgress?: (event: BatchProgress) => void;
 }
 
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
@@ -171,7 +181,10 @@ const chunk = <T>(values: T[], size: number): T[][] => {
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Send validated items: client-ID items via PUT one by one, the rest via POST in chunks of 100. */
-export const runBatch = async (items: BatchItem[], { dryRun = false } = {}): Promise<BatchResult[]> => {
+export const runBatch = async (
+	items: BatchItem[],
+	{ dryRun = false, onProgress }: RunBatchOptions = {}
+): Promise<BatchResult[]> => {
 	const results = new Map<number, BatchResult>();
 	const putItems = items.filter(item => item.clientId);
 	const postItems = items.filter(item => !item.clientId);
@@ -190,7 +203,13 @@ export const runBatch = async (items: BatchItem[], { dryRun = false } = {}): Pro
 	}
 
 	const api = await restClient();
-	const spinner = ora(`Saving ${items.length} contribution${items.length === 1 ? '' : 's'}...`).start();
+	const spinner = onProgress
+		? null
+		: ui.spinner(`Saving ${items.length} contribution${items.length === 1 ? '' : 's'}...`);
+	const record = (result: BatchResult) => {
+		results.set(result.index, result);
+		onProgress?.({ kind: 'result', result });
+	};
 
 	try {
 		for (const item of putItems) {
@@ -200,23 +219,25 @@ export const runBatch = async (items: BatchItem[], { dryRun = false } = {}): Pro
 				clientId: item.clientId,
 				method: 'PUT' as const
 			};
+			onProgress?.({ kind: 'sending', indices: [item.index] });
 			try {
 				const response = await api.send<unknown>(`/${encodeURIComponent(item.clientId!)}`, {
 					method: 'PUT',
 					body: JSON.stringify(item.payload)
 				});
-				results.set(item.index, {
+				record({
 					...base,
 					status: response.status === 201 ? 'created' : 'updated',
 					id: recordsFrom(response.data)[0]?.id
 				});
 			} catch (error) {
 				if (error instanceof UnauthorizedError) throw error;
-				results.set(item.index, { ...base, status: 'failed', error: errorMessage(error) });
+				record({ ...base, status: 'failed', error: errorMessage(error) });
 			}
 		}
 
 		for (const group of chunk(postItems, POST_CHUNK_SIZE)) {
+			onProgress?.({ kind: 'sending', indices: group.map(item => item.index) });
 			try {
 				const response = await api.send<unknown>('', {
 					method: 'POST',
@@ -224,7 +245,7 @@ export const runBatch = async (items: BatchItem[], { dryRun = false } = {}): Pro
 				});
 				const records = recordsFrom(response.data);
 				group.forEach((item, i) => {
-					results.set(item.index, {
+					record({
 						index: item.index,
 						title: item.payload.title,
 						method: 'POST',
@@ -235,7 +256,7 @@ export const runBatch = async (items: BatchItem[], { dryRun = false } = {}): Pro
 			} catch (error) {
 				if (error instanceof UnauthorizedError) throw error;
 				for (const item of group) {
-					results.set(item.index, {
+					record({
 						index: item.index,
 						title: item.payload.title,
 						method: 'POST',
@@ -246,11 +267,11 @@ export const runBatch = async (items: BatchItem[], { dryRun = false } = {}): Pro
 			}
 		}
 	} catch (error) {
-		spinner.fail('Stopped.');
+		spinner?.fail('Stopped.');
 		throw error;
 	}
 
-	spinner.stop();
+	spinner?.stop();
 	return items.map(item => results.get(item.index)!);
 };
 
@@ -270,10 +291,12 @@ export const formatResult = (result: BatchResult): string => {
 
 export const batch = async (file: string, options: BatchOptions) => {
 	const isInteractive = options.interactive !== false;
+	const rich = isInteractive && canAnimate({ interactive: isInteractive, animation: options.animation });
+	ui.setRichStyle(rich);
 
 	if (isInteractive) {
-		banner();
-		clack.intro(chalk.hex('#36BB09')(options.dryRun ? 'BATCH ADD (DRY RUN)' : 'BATCH ADD'));
+		await showIntro(rich);
+		ui.intro(options.dryRun ? 'BATCH ADD (DRY RUN)' : 'BATCH ADD');
 	}
 
 	let raw: unknown;
@@ -305,9 +328,20 @@ export const batch = async (file: string, options: BatchOptions) => {
 		)
 	);
 
-	const results = await runBatch(items, { dryRun: options.dryRun });
-
-	for (const result of results) console.log(formatResult(result));
+	let results: BatchResult[];
+	if (rich && !options.dryRun) {
+		// The progress view lists every item when they fit; print the full list only when they don't.
+		const { withBatchProgress, WINDOW } = await import('../ui/batch-progress.js');
+		// Ask for a missing token before the view takes the screen.
+		await getToken();
+		({ results } = await withBatchProgress(items, supportsUnicode(), onProgress =>
+			runBatch(items, { onProgress })
+		));
+		if (results.length > WINDOW) for (const result of results) console.log(formatResult(result));
+	} else {
+		results = await runBatch(items, { dryRun: options.dryRun });
+		for (const result of results) console.log(formatResult(result));
+	}
 
 	const count = (status: BatchResult['status']) => results.filter(r => r.status === status).length;
 	const failed = count('failed');
@@ -323,6 +357,7 @@ export const batch = async (file: string, options: BatchOptions) => {
 		process.exit(1);
 	}
 
-	if (isInteractive) clack.outro(chalk.green(summary));
+	await celebrate(`All ${results.length} saved to your GitHub Stars profile!`, 'shower', rich);
+	if (isInteractive) ui.outro(chalk.green(summary));
 	else console.log(chalk.green(summary));
 };

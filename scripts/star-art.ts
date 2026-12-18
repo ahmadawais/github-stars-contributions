@@ -1,0 +1,176 @@
+/**
+ * Turns the GitHub Stars logo (a PNG) into terminal art: src/ui/star-art.ts.
+ *
+ *   node scripts/star-art.ts <logo.png>
+ *
+ * Dev only: not bundled, and the PNG is not committed. Each source pixel is sorted into one of
+ * four kinds (transparent, border, fill, Octocat), then the logo is scaled down by area so the
+ * kinds stay crisp. The generated module stores rows of digits, two pixel rows per terminal cell
+ * (drawn with ▀/▄ half blocks), and the renderer in src/ui/star.ts picks the colours.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
+
+const TRANSPARENT = 0;
+const BORDER = 1;
+const FILL = 2;
+const OCTOCAT = 3;
+
+/** Colours sampled from the logo. */
+const GOLD = [235, 203, 78] as const; // border and Octocat
+const AMBER = [207, 150, 51] as const; // fill
+
+/**
+ * The inner edge of the border, in source pixels: a gold pixel inside it is the Octocat.
+ * The bottom notch is hidden behind the Octocat's body, so it is where the two visible inner
+ * edges meet.
+ */
+const INNER_STAR: [number, number][] = [
+	[941, 220],
+	[1223, 681],
+	[1725, 786],
+	[1398, 1173],
+	[1438, 1683],
+	[955, 1461],
+	[447, 1674],
+	[481, 1172],
+	[143, 786],
+	[703, 635]
+];
+
+const inside = (x: number, y: number, polygon: [number, number][]) => {
+	let hit = false;
+	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+		const [xi, yi] = polygon[i];
+		const [xj, yj] = polygon[j];
+		if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+	}
+	return hit;
+};
+
+const distance = (r: number, g: number, b: number, [cr, cg, cb]: readonly number[]) =>
+	(r - cr) ** 2 + (g - cg) ** 2 + (b - cb) ** 2;
+
+const file = process.argv[2];
+if (!file) {
+	console.error('Usage: node scripts/star-art.ts <logo.png>');
+	process.exit(1);
+}
+
+const png = PNG.sync.read(readFileSync(file));
+const { width, height, data } = png;
+
+// Sort every source pixel, and find the logo's bounds (white or clear is background).
+const kinds = new Uint8Array(width * height);
+let minX = width;
+let minY = height;
+let maxX = 0;
+let maxY = 0;
+for (let y = 0; y < height; y++) {
+	for (let x = 0; x < width; x++) {
+		const i = (y * width + x) * 4;
+		const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+		if (a < 128 || (r > 240 && g > 240 && b > 240)) continue;
+		const gold = distance(r, g, b, GOLD) < distance(r, g, b, AMBER);
+		kinds[y * width + x] = !gold ? FILL : inside(x, y, INNER_STAR) ? OCTOCAT : BORDER;
+		minX = Math.min(minX, x);
+		maxX = Math.max(maxX, x);
+		minY = Math.min(minY, y);
+		maxY = Math.max(maxY, y);
+	}
+}
+
+/** Scale the logo to `columns` pixels wide; rows come out even, for half blocks. */
+const scale = (columns: number): string[] => {
+	const boxWidth = maxX - minX + 1;
+	const boxHeight = maxY - minY + 1;
+	let rows = Math.round((columns * boxHeight) / boxWidth);
+	rows += rows % 2;
+	const out: string[] = [];
+	for (let ty = 0; ty < rows; ty++) {
+		let line = '';
+		for (let tx = 0; tx < columns; tx++) {
+			const x0 = minX + Math.floor((tx * boxWidth) / columns);
+			const x1 = minX + Math.floor(((tx + 1) * boxWidth) / columns);
+			const y0 = minY + Math.floor((ty * boxHeight) / rows);
+			const y1 = minY + Math.floor(((ty + 1) * boxHeight) / rows);
+			const count = [0, 0, 0, 0];
+			for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) count[kinds[y * width + x]]++;
+			const total = (x1 - x0) * (y1 - y0);
+			const solid = total - count[TRANSPARENT];
+			let kind = TRANSPARENT;
+			if (solid / total >= 0.5) {
+				// Thin parts would vanish when scaled down: the Octocat and the border win ties.
+				if (count[OCTOCAT] / solid >= 0.4) kind = OCTOCAT;
+				else if (count[BORDER] / solid >= 0.35) kind = BORDER;
+				else kind = FILL;
+			}
+			line += kind;
+		}
+		out.push(line);
+	}
+	// Scaling can open gaps in the thin border: anything inside that touches the outside
+	// becomes border, so the outline stays closed and the Octocat never leaks out.
+	const grid = out.map(line => [...line]);
+	const at = (x: number, y: number) => grid[y]?.[x] ?? '0';
+	const closed = grid.map((line, y) =>
+		line
+			.map((kind, x) =>
+				kind !== '0' && kind !== '1' && [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)].includes('0')
+					? '1'
+					: kind
+			)
+			.join('')
+	);
+	out.splice(0, out.length, ...closed);
+	// Drop empty rows at the top and bottom (a tip too thin to keep), then pad to an even count.
+	while (out.length && /^0+$/.test(out[0])) out.shift();
+	while (out.length && /^0+$/.test(out[out.length - 1])) out.pop();
+	if (out.length % 2) out.push('0'.repeat(columns));
+	return out;
+};
+
+const art = (name: string, columns: number) => {
+	const pixels = scale(columns);
+	return `export const ${name}: StarArt = {
+	columns: ${columns},
+	rows: ${pixels.length / 2},
+	pixels: [
+${pixels.map(line => `\t\t'${line}'`).join(',\n')}
+	]
+};`;
+};
+
+const hex = (rgb: readonly number[]) => `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('')}` as const;
+
+const source = `// Generated by scripts/star-art.ts from the GitHub Stars logo. Do not edit by hand.
+// Each pixel row is a string of digits: 0 transparent, 1 border, 2 fill, 3 Octocat.
+// Two pixel rows make one terminal row (drawn with ▀/▄ half blocks).
+
+export type StarPixel = 0 | 1 | 2 | 3;
+
+export interface StarArt {
+	/** Terminal columns (one pixel each). */
+	columns: number;
+	/** Terminal rows (two pixels each). */
+	rows: number;
+	/** rows * 2 strings of \`columns\` digits. */
+	pixels: string[];
+}
+
+/** The logo's colours: a light-gold border and Octocat on an amber fill. */
+export const STAR_COLORS = {
+	border: '${hex(GOLD)}',
+	fill: '${hex(AMBER)}',
+	octocat: '${hex(GOLD)}'
+} as const;
+
+/** The intro logo. */
+${art('STAR_LARGE', 28)}
+
+/** For narrow terminals, the success burst, and the stats header. */
+${art('STAR_SMALL', 14)}
+`;
+
+writeFileSync(new URL('../src/ui/star-art.ts', import.meta.url), source);
+console.log('Wrote src/ui/star-art.ts');

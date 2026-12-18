@@ -28,6 +28,47 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 
 <br>
 
+### RELEASE: [5.0.0](https://github.com/ahmadawais/github-stars-contributions/compare/4.1.0...5.0.0)
+
+![‼️ BREAKING:](https://img.shields.io/badge/-BREAKING-gray.svg?colorB=ff6347)
+
+> ‼️ Full-Screen by Default - In a terminal, `gsc add`, `gsc list` and `gsc batch` open full-screen screens instead of one prompt at a time. Pass `--no-animation` (or set `GSC_NO_ANIMATION=1`) for the v4 prompts. Scripts are not affected: `-x`, `--json`, pipes and `CI` print exactly what 4.1.0 printed <br>
+> ‼️ Node.js 20+ - The interactive screens use `Array.prototype.toSorted`, which Node.js 18 does not have <br>
+
+![📦 NEW:](https://img.shields.io/badge/-NEW-gray.svg?colorB=3778FF)
+
+> 📦 Terminal UI on tui - Prompts, spinners and screens now use [vercel-labs/tui](https://github.com/vercel-labs/tui) instead of `@clack/prompts` and `ora` <br>
+> 📦 GitHub Stars Intro - An animated wordmark with a shimmer in GitHub colours, a star that twinkles in, and a typed tagline. One second, skippable with any key <br>
+> 📦 List Browser - `gsc list` in a terminal opens a full-screen browser: `j`/`k` to move, `/` to filter, `tab` to switch type, `enter` for details, `o` to open the URL. With a per-month sparkline, counts per type, type badges and a private marker <br>
+> 📦 Year in Review - Added `gsc stats` (`--year`, `--json`, `-x`) with totals, the busiest month, the latest contribution, and counts by type, year and month, revealed with growing bars <br>
+> 📦 Batch Progress - `gsc batch` shows a row per item with a star spinner that turns into ✔ or ✖, a progress bar and an ETA, then a star shower when everything saved <br>
+> 📦 Add Form - `gsc add` in a terminal is one full-screen form: every field at once with a live preview card beside it (under it below 100 columns), a multi-line description, errors under each field, a confirm step, and a star burst when it is saved. Flags prefill it, and leaving the URL field fills an empty title and description from the page <br>
+> 📦 Logo Art - The GitHub Stars logo (gold star, amber fill, Octocat) is drawn in the terminal in the intro, the add form's done screen, and the stats panel, in truecolor or 256 colours with a plain ★ elsewhere <br>
+> 📦 No Animation - Added `--no-animation` and `GSC_NO_ANIMATION=1` to turn animations and the full-screen screens off <br>
+
+![👌 IMPROVE:](https://img.shields.io/badge/-IMPROVEMENT-gray.svg?colorB=39AA54)
+
+> 👌 Script-Safe - Animations only run when stdin and stdout are a terminal in an interactive run, never with `--json`, `-x`, pipes, `CI`, `NO_COLOR` or `TERM=dumb`. Output in those modes is byte-for-byte what 4.1.0 printed <br>
+> 👌 Terminal Restore - The cursor and terminal state are restored on Ctrl+C, errors and signals <br>
+> 👌 Fallbacks - Terminals without Unicode (or `GSC_ASCII=1`) get ASCII stars and badges, and narrow terminals get a compact layout <br>
+> 👌 Token Prompt - The token prompt draws on stderr and shows dots, so a first run of `gsc list --json` keeps stdout clean and the token is never echoed <br>
+> 👌 Boxes That Fit - Every box wraps its text by display width, so wide characters and emoji never push a border out of line: the list details, the stats panel (bars shrink instead of being cut), batch rows (the target column narrows), and the plain Description preview, which wraps to the terminal while piped output stays byte-identical <br>
+> 👌 Smaller Install - Removed `@clack/prompts`, `ora`, and the unused `i` dependency. tui is bundled into `dist`, so it adds no runtime dependencies <br>
+
+![📖 DOC:](https://img.shields.io/badge/-DOCS-gray.svg?colorB=978CD4)
+
+> 📖 Screenshots - The readme shows `gsc add`, `gsc list`, `gsc batch` and `gsc stats` as they look in a terminal <br>
+
+![🤖 TEST:](https://img.shields.io/badge/-TESTS-gray.svg?colorB=ffa500)
+
+> 🤖 285 tests (was 100), covering animation gating (TTY, flags, env), the plain output of every non-interactive path, the tui prompts and their key handling, the add form (layout at 60, 100 and 140 columns with no overflow and aligned borders, keys, validation, confirm, save and cancel), the list browser, the batch progress view, and the stats panel. All API calls stay mocked <br>
+
+<br>
+
+[![hr](https://raw.githubusercontent.com/ahmadawais/stuff/master/images/git/hr.png)](/)
+
+<br>
+
 ### RELEASE: [4.1.0](https://github.com/ahmadawais/github-stars-contributions/compare/4.0.1...4.1.0)
 
 ![📦 NEW:](https://img.shields.io/badge/-NEW-gray.svg?colorB=3778FF)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import * as clack from '@clack/prompts';
+import * as ui from '../../ui/prompts.js';
 import { handleCommandError } from '../../utils/errors.js';
 import { ApiError, UnauthorizedError } from '../../utils/client.js';
 import { mockConfig } from '../setup.js';
@@ -9,7 +9,6 @@ describe('handleCommandError', () => {
 		vi.clearAllMocks();
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		vi.spyOn(console, 'log').mockImplementation(() => {});
-		vi.spyOn(clack, 'isCancel').mockReturnValue(false);
 		vi.spyOn(process, 'exit').mockImplementation(() => {
 			throw new Error('process.exit');
 		});
@@ -25,12 +24,12 @@ describe('handleCommandError', () => {
 		).rejects.toThrow('process.exit');
 		expect(console.error).toHaveBeenCalledWith(expect.stringContaining('Please choose a type'));
 		expect(process.exit).toHaveBeenCalledWith(1);
-		expect(clack.confirm).not.toHaveBeenCalled();
+		expect(ui.confirm).not.toHaveBeenCalled();
 	});
 
 	it('on 401 offers to enter a new token and stores it', async () => {
-		vi.spyOn(clack, 'confirm').mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-		vi.spyOn(clack, 'password').mockResolvedValue('new-token');
+		vi.mocked(ui.confirm).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+		vi.mocked(ui.password).mockResolvedValue('new-token');
 
 		await expect(handleCommandError(new UnauthorizedError(), { canPrompt: true })).rejects.toThrow('process.exit');
 
@@ -38,8 +37,23 @@ describe('handleCommandError', () => {
 		expect(mockConfig.set).toHaveBeenCalledWith('GitHubStarsContributionsToken', 'new-token');
 	});
 
+	it('on 401 asks on stderr, so stdout stays clean', async () => {
+		vi.mocked(ui.confirm).mockResolvedValueOnce(false);
+		await expect(handleCommandError(new UnauthorizedError(), { canPrompt: true })).rejects.toThrow('process.exit');
+		expect(ui.confirm).toHaveBeenCalledWith(
+			expect.objectContaining({ initialValue: true, output: process.stderr })
+		);
+	});
+
+	it('on 401 treats a canceled question (null) as no', async () => {
+		vi.mocked(ui.confirm).mockResolvedValueOnce(null);
+		await expect(handleCommandError(new UnauthorizedError(), { canPrompt: true })).rejects.toThrow('process.exit');
+		expect(ui.password).not.toHaveBeenCalled();
+		expect(process.exit).toHaveBeenCalledWith(1);
+	});
+
 	it('on 401 keeps the stored token when the user declines', async () => {
-		vi.spyOn(clack, 'confirm').mockResolvedValueOnce(false);
+		vi.mocked(ui.confirm).mockResolvedValueOnce(false);
 
 		await expect(handleCommandError(new UnauthorizedError(), { canPrompt: true })).rejects.toThrow('process.exit');
 
@@ -48,7 +62,7 @@ describe('handleCommandError', () => {
 	});
 
 	it('on 401 without a terminal only prints the hint', async () => {
-		const confirm = vi.spyOn(clack, 'confirm');
+		const confirm = vi.mocked(ui.confirm);
 
 		await expect(handleCommandError(new UnauthorizedError(), { canPrompt: false })).rejects.toThrow('process.exit');
 

@@ -1,7 +1,10 @@
 {
 	"name": "github-stars-contributions",
 	"description": "Log your GitHub Stars Contributions with the ease of a command line CLI",
-	"version": "4.1.0",
+	"version": "5.0.0",
+	"engines": {
+		"node": ">=20"
+	},
 	"license": "MIT",
 	"type": "module",
 	"bin": {
@@ -30,20 +33,20 @@
 		"format": "prettier --write \"./**/*.{ts,js,json}\""
 	},
 	"dependencies": {
-		"@clack/prompts": "^0.7.0",
 		"chalk": "^5.3.0",
 		"commander": "^11.1.0",
 		"conf": "^12.0.0",
-		"i": "^0.3.7",
 		"jsdom": "^23.0.1",
-		"open": "^9.1.0",
-		"ora": "^8.0.1"
+		"open": "^9.1.0"
 	},
 	"devDependencies": {
 		"@types/jsdom": "^21.1.6",
 		"@types/node": "^20.10.6",
+		"@types/pngjs": "6.0.5",
+		"pngjs": "7.0.0",
 		"prettier": "^3.1.1",
 		"tsup": "^8.0.1",
+		"tui": "0.5.2",
 		"typescript": "^5.3.3",
 		"vitest": "^1.1.0"
 	}
