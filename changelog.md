@@ -2,7 +2,7 @@
 
 All notable changes in this project's [released versions](../../releases) are documented in this file.
 
-Built by [Ahmad Awais](https://x.com/_AhmadAwais/), who teaches CLI automation at [NodeCLI.com](https://NodeCLI.com/?utm_source=FOSS).
+Built by [Ahmad Awais](https://x.com/MrAhmadAwais), who teaches CLI automation at [NodeCLI.com](https://NodeCLI.com/?utm_source=FOSS).
 
 [![hr](https://raw.githubusercontent.com/ahmadawais/stuff/master/images/git/hr.png)](/)
 
@@ -334,7 +334,7 @@ _Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Up
 
 ## License & Conduct
 
-- MIT © [Ahmad Awais](https://x.com/_AhmadAwais/)
+- MIT © [Ahmad Awais](https://x.com/MrAhmadAwais)
 - [Code of Conduct](code-of-conduct.md)
 
 <br>
