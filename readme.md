@@ -19,8 +19,10 @@ Log your GitHub Stars Contributions from the command line.
 
 > 👨‍🏫 [Awais][t] taught and created this CLI project in his [NodeCLI.com][n] automation course
 
-- 📦 Add a contribution of any type
-- 🗃️ List your contributions
+- 📦 Add a contribution of any type, public or private
+- 🔁 Update a contribution with your own stable client ID
+- 📚 Batch add many contributions from a JSON file
+- 🗃️ List your contributions (or print them as JSON)
 - 🤯 Autocomplete search with type and filter function
 - 🤯 Adding YouTube? `gsc` CLI can fetch title, date, and description for you
 - 👨‍🏫 [Awais][t] taught and created this CLI project in his [NodeCLI.com][n] automation course
@@ -68,10 +70,11 @@ gsc
 
 You'll be asked:
 - Contribution Type
-- URL (optional)
+- URL (required by the API)
+- Date
 - Title
 - Description
-- Date
+- Private? (default: public)
 
 #### 🤖 Non-Interactive Mode (Automation)
 
@@ -85,6 +88,16 @@ gsc add \
   -d 2025-11-22 \
   -u https://example.com \
   -x
+```
+
+### Batch Add Contributions
+
+Add many contributions from one JSON file. Everything is checked first, and nothing is sent if any item is invalid:
+
+```sh
+gsc batch contributions.json --dry-run   # check and preview, sends nothing
+gsc batch contributions.json             # send
+cat contributions.json | gsc batch -     # read from stdin
 ```
 
 ### List Contributions
@@ -103,6 +116,9 @@ gsc l
 
 ```sh
 gsc list -x
+
+# All contributions as JSON, for scripting
+gsc list --json
 ```
 
 <br>
@@ -132,8 +148,11 @@ gsc <command> [options]
 
 | Command | Alias | Description |
 |---------|-------|-------------|
-| `add [options]` | `a` | Add a new contribution (interactive by default) |
+| `add [options]` | `a` | Add a new contribution, or update one by its client ID (interactive by default) |
+| `batch [options] <file>` | `b` | Add many contributions from a JSON file |
 | `list [options]` | `l` | List your contributions (interactive by default) |
+| `login` | - | Save a new API token (replaces the stored one) |
+| `logout` | - | Remove the stored API token from this machine |
 | `help [command]` | - | Display help for command |
 
 ---
@@ -156,21 +175,33 @@ gsc a [options]
 | `-T, --title <title>` | Contribution title | Yes (non-interactive) |
 | `-D, --description <description>` | Contribution description | Yes (non-interactive) |
 | `-d, --date <date>` | Date in YYYY-MM-DD format (default: today) | Yes (non-interactive) |
-| `-u, --url <url>` | Contribution URL | No |
-| `-c, --client-id <client-id>` | Stable client ID for idempotent PUT updates (letters, numbers, periods, underscores, hyphens, or colons) | No |
+| `-u, --url <url>` | Contribution URL (`http://` or `https://`) | Yes (non-interactive) |
+| `-c, --client-id <client-id>` | Your own stable ID. Creates the contribution, or updates the one with this ID (1-255 letters, numbers, periods, underscores, hyphens, or colons) | No |
+| `-p, --private` | Make the contribution private (hidden on your public profile) | No |
+| `-P, --public` | Make the contribution public (to un-hide one when updating with `-c`) | No |
 | `-x, --no-interactive` | Disable interactive mode | No |
 | `-h, --help` | Display help | No |
 
 **Contribution Types:**
-- `OTHER`
-- `FORUM`
 - `SPEAKING`
 - `BLOGPOST`
-- `HACKATHON`
-- `VIDEO_PODCAST`
 - `ARTICLE_PUBLICATION`
-- `EVENT_ORGANIZATION`
+- `HACKATHON`
 - `OPEN_SOURCE_PROJECT`
+- `VIDEO`
+- `PODCAST`
+- `EVENT_ORGANIZATION`
+- `OTHER`
+
+Types are case-insensitive (`-t video` works).
+
+> **Legacy types:** `VIDEO_PODCAST` was split into `VIDEO` and `PODCAST`, and `FORUM` was retired. The API rejects both for new contributions. `gsc add -t VIDEO_PODCAST` asks you to pick `VIDEO` or `PODCAST` in interactive mode, and exits with a hint in non-interactive mode and in `gsc batch`. Old records that still have these types show up in `gsc list` marked with `*`.
+
+**URL is required.** The API only accepts a contribution with a `url` string, so the CLI asks for a full `http(s)://` link (the talk, post, video, repo, or event page).
+
+**Client IDs and updates.** The API can only update contributions that were created with a client ID (`PUT /api/contributions/{client-id}`). Add with `-c my-id` once, then run the same command again with `-c my-id` to update it. Contributions added without a client ID (including everything added on the website or with older versions of this CLI) cannot be updated from the CLI: a `-c` with a new ID creates a new contribution. `gsc list` shows each contribution's client ID as `client:<id>`. Edit or delete other contributions on the [GitHub Stars website](https://stars.github.com/).
+
+**Private contributions.** New contributions are public unless you pass `--private` (or answer yes to the prompt). When you update with `-c`, the current visibility is kept unless you pass `--private` or `--public`.
 
 **Examples:**
 
@@ -190,14 +221,93 @@ gsc add \
 # Non-interactive without URL
 gsc add -t SPEAKING -T "Conference Talk" -D "Talked about Node.js" -d 2025-11-20 -x
 
+# Private contribution
+gsc add -t PODCAST -T "Guest on a podcast" -D "Talked about CLIs" -u https://example.com/ep-1 -p -x
+
 # Idempotent add/update with a stable client ID
-gsc add -t BLOGPOST -T "My Blog Post" -D "Description here" -d 2025-11-22 -c my-blog-post -x
+gsc add -t BLOGPOST -T "My Blog Post" -D "Description here" -d 2025-11-22 -u https://example.com -c my-blog-post -x
+
+# Later: fix the title, keep its visibility
+gsc add -t BLOGPOST -T "My Better Title" -D "Description here" -d 2025-11-22 -u https://example.com -c my-blog-post -x
 ```
 
 #### 🕰️ Coming from an older version
 
 - The GraphQL contributions API was retired on September 1, 2026, and the `--legacy-graphql` flag has been removed.
 - `gsc remove` was removed in v4 because the REST API has no delete method. Delete contributions from the [GitHub Stars website](https://stars.github.com/) instead.
+- v4.1 requires `--url` in non-interactive mode, since the API rejects contributions without one.
+- v4.1 replaces `VIDEO_PODCAST` with `VIDEO` and `PODCAST`, and drops `FORUM` (use `OTHER`).
+
+---
+
+### `batch` Command
+
+Add many contributions from a JSON file.
+
+**Usage:**
+```sh
+gsc batch <file> [options]
+gsc b <file> [options]
+```
+
+**Options:**
+
+| Option | Description | Required |
+|--------|-------------|----------|
+| `-n, --dry-run` | Validate and show what would be sent, without sending anything | No |
+| `-x, --no-interactive` | Disable the banner | No |
+| `-h, --help` | Display help | No |
+
+**File format:** a JSON array (or `{ "data": [...] }`) of contributions:
+
+```json
+[
+  {
+    "type": "SPEAKING",
+    "title": "Node.js CLIs at Some Conf",
+    "description": "Talk about building CLIs",
+    "date": "2026-05-10",
+    "url": "https://example.com/talk",
+    "clientId": "talk:some-conf-2026"
+  },
+  {
+    "type": "BLOGPOST",
+    "title": "My Blog Post",
+    "description": "Description here",
+    "date": "2026-06-01",
+    "url": "https://example.com/post",
+    "private": true
+  }
+]
+```
+
+| Field | Notes |
+|-------|-------|
+| `type` | One of the contribution types above |
+| `title`, `description` | Required |
+| `date` | `YYYY-MM-DD` (or a full ISO timestamp) |
+| `url` | Required, `http(s)://` |
+| `private` | Optional `true`/`false`. Omit for public on create and to keep the current visibility on update |
+| `clientId` | Optional. `externalId` (from `gsc list --json`) also works |
+
+**How it sends:**
+- Every item is validated first. If any item is invalid, all problems are listed and nothing is sent.
+- Items with a `clientId` go one by one through `PUT /api/contributions/{clientId}`, so running the same file again updates them instead of duplicating them.
+- Items without a `clientId` are created through `POST /api/contributions` in batches of up to 100. Running the file again creates them again, so give items a `clientId` if you plan to re-run it.
+- A per-item summary shows `created`, `updated`, or `failed` with the server ID. The command exits with code 1 if any item failed.
+
+---
+
+### `login` and `logout` Commands
+
+The first command you run asks for your token from [stars.github.com/me/token](https://stars.github.com/me/token/) and stores it on your machine.
+
+```sh
+gsc login    # enter a new token (replaces the stored one)
+gsc logout   # remove the stored token
+```
+
+If the API answers `401`, your token was regenerated or is invalid. The CLI tells you to get a new one at [stars.github.com/me/token](https://stars.github.com/me/token/) and, in a terminal, offers to save it right away. Otherwise run `gsc login`.
 
 ---
 
@@ -215,8 +325,11 @@ gsc l [options]
 
 | Option | Description | Required |
 |--------|-------------|----------|
+| `-j, --json` | Print all contributions as JSON (every page), for scripting | No |
 | `-x, --no-interactive` | Disable interactive mode | No |
 | `-h, --help` | Display help | No |
+
+Each line shows the date, type, title, server ID, `[private]` for private contributions, and `client:<id>` for contributions you can update with `gsc add -c <id>`. Legacy types are marked with `*`.
 
 **Examples:**
 
@@ -226,6 +339,9 @@ gsc list
 
 # Non-interactive mode
 gsc list -x
+
+# JSON, e.g. count private contributions
+gsc list --json | jq '[.[] | select(.private)] | length'
 ```
 
 <br>

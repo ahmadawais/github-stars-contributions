@@ -3,7 +3,8 @@ import chalk from 'chalk';
 import ora from 'ora';
 import { restClient } from '../utils/client.js';
 import { banner } from '../utils/banner.js';
-import type { Contribution } from '../types.js';
+import { isContributionType } from '../utils/contribution.js';
+import type { Contribution, ListOptions } from '../types.js';
 
 interface ContributionsResponse {
 	data: Contribution[];
@@ -15,29 +16,62 @@ interface ContributionsResponse {
 	};
 }
 
-export const list = async (options: { interactive?: boolean }) => {
-	const isInteractive = options.interactive !== false;
-
-	if (isInteractive) {
-		banner();
-		clack.intro(chalk.hex('#36BB09')('LIST CONTRIBUTIONS'));
-	}
-
+/** Fetch every page of your contributions. */
+export const fetchAllContributions = async (): Promise<Contribution[]> => {
 	const api = await restClient();
-	const spinner = ora('Fetching contributions...').start();
-
 	const contributions: Contribution[] = [];
 	let page = 1;
 	let totalPages = 1;
 
 	do {
 		const response = await api.request<ContributionsResponse>(`?page=${page}`);
-		contributions.push(...response.data);
-		totalPages = response.pagination.totalPages;
+		contributions.push(...(response.data ?? []));
+		totalPages = response.pagination?.totalPages ?? 1;
 		page += 1;
 	} while (page <= totalPages);
 
-	spinner.succeed('Contributions fetched!');
+	return contributions;
+};
+
+export const formatContribution = (contribution: Contribution): string => {
+	const type = String(contribution.type ?? '');
+	// Old records may still carry types the API no longer accepts (VIDEO_PODCAST, FORUM).
+	const typeLabel = isContributionType(type) ? chalk.dim(type.padEnd(20)) : chalk.yellow(`${type}*`.padEnd(20));
+	const date = chalk.green(
+		String(contribution.date ?? '')
+			.slice(0, 10)
+			.padEnd(10)
+	);
+	const visibility = contribution.private ? ` ${chalk.magenta('[private]')}` : '';
+	const clientId = contribution.externalId ? ` ${chalk.cyan(`client:${contribution.externalId}`)}` : '';
+
+	return `${date} ${typeLabel} ${contribution.title}${visibility} ${chalk.dim(`(${contribution.id})`)}${clientId}`;
+};
+
+export const list = async (options: ListOptions) => {
+	const isInteractive = options.interactive !== false && !options.json;
+
+	if (isInteractive) {
+		banner();
+		clack.intro(chalk.hex('#36BB09')('LIST CONTRIBUTIONS'));
+	}
+
+	// Plain JSON on stdout for scripting: no banner, no spinner.
+	if (options.json) {
+		const contributions = await fetchAllContributions();
+		console.log(JSON.stringify(contributions, null, 2));
+		return;
+	}
+
+	const spinner = ora('Fetching contributions...').start();
+	let contributions: Contribution[];
+	try {
+		contributions = await fetchAllContributions();
+	} catch (error) {
+		spinner.fail('Could not fetch contributions.');
+		throw error;
+	}
+	spinner.succeed(`Fetched ${contributions.length} contribution${contributions.length === 1 ? '' : 's'}!`);
 
 	if (contributions.length === 0) {
 		clack.log.warn('No contributions found.');
@@ -45,10 +79,24 @@ export const list = async (options: { interactive?: boolean }) => {
 	}
 
 	for (const contribution of contributions) {
+		console.log(formatContribution(contribution));
+	}
+
+	const privateCount = contributions.filter(c => c.private).length;
+	const withClientId = contributions.filter(c => c.externalId).length;
+	const legacy = contributions.filter(c => !isContributionType(String(c.type))).length;
+
+	console.log('');
+	console.log(
+		chalk.dim(
+			`${contributions.length} total · ${privateCount} private · ${withClientId} with a client ID (updatable with \`gsc add -c <client-id>\`)`
+		)
+	);
+	if (legacy > 0) {
 		console.log(
-			`${chalk.green(contribution.date.slice(0, 10))} ${chalk.dim(
-				contribution.type.padEnd(20)
-			)} ${contribution.title} ${chalk.dim(`(${contribution.id})`)}`
+			chalk.dim(
+				`* ${legacy} use a legacy type the API no longer accepts for new contributions (use VIDEO, PODCAST, or OTHER).`
+			)
 		);
 	}
 };

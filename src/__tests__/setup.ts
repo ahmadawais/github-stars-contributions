@@ -2,11 +2,13 @@ import { vi } from 'vitest';
 
 export const mockConfig = {
 	get: vi.fn(),
-	set: vi.fn()
+	set: vi.fn(),
+	delete: vi.fn()
 };
 
 export const mockContributionsApi = {
-	request: vi.fn()
+	request: vi.fn(),
+	send: vi.fn()
 };
 
 vi.mock('conf', () => ({
@@ -42,3 +44,12 @@ vi.mock('@clack/prompts', () => ({
 	password: vi.fn(),
 	confirm: vi.fn()
 }));
+
+// Safety net: tests must never reach the live GitHub Stars API.
+// Individual tests stub fetch with their own mock responses.
+vi.stubGlobal(
+	'fetch',
+	vi.fn(async (url: string) => {
+		throw new Error(`Unmocked fetch in tests: ${url}`);
+	})
+);
