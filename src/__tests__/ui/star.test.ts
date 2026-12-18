@@ -76,6 +76,25 @@ describe('colour depth', () => {
 		return app;
 	};
 
+	it('half-filled cells take the surface colour when one is given', () => {
+		const app = createTestApp({
+			columns: 30,
+			rows: 14,
+			view: frame => drawStar(frame, 0, 0, STAR_LARGE, STAR_DONE, 'truecolor', '#21262d')
+		});
+		app.screen();
+		for (let y = 0; y < STAR_LARGE.rows; y++) {
+			for (let x = 0; x < STAR_LARGE.columns; x++) {
+				if (pixelAt(STAR_LARGE, x, y * 2) !== 0 && pixelAt(STAR_LARGE, x, y * 2 + 1) === 0) {
+					expect(app.cell(x, y)).toMatchObject({ text: '▀', fg: STAR_COLORS.border, bg: '#21262d' });
+					expect(draw('truecolor').cell(x, y).bg).not.toBe('#21262d');
+					return;
+				}
+			}
+		}
+		throw new Error('no half-filled cell found');
+	});
+
 	it('truecolor cells carry the hex colours of their two pixels', () => {
 		const app = draw('truecolor');
 		// Find a cell whose top pixel is fill and bottom is the Octocat.

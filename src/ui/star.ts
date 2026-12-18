@@ -98,7 +98,16 @@ export const pixelColor = (art: StarArt, x: number, y: number, look: StarLook): 
  * Draw the logo with its top-left cell at (x, y): two pixels per cell with ▀/▄ and a
  * foreground and background colour each.
  */
-export const drawStar = (frame: Frame, x: number, y: number, art: StarArt, look: StarLook, depth: StarDepth) => {
+export const drawStar = (
+	frame: Frame,
+	x: number,
+	y: number,
+	art: StarArt,
+	look: StarLook,
+	depth: StarDepth,
+	/** The colour behind the star, for half-filled cells on a painted surface. */
+	bg?: `#${string}`
+) => {
 	if (depth === 'plain') return;
 	const paint = (color: string) => (depth === '256' ? to256(color) : (color as `#${string}`));
 	for (let row = 0; row < art.rows; row++) {
@@ -109,8 +118,8 @@ export const drawStar = (frame: Frame, x: number, y: number, art: StarArt, look:
 			const top = pixelColor(art, column, row * 2, look);
 			const bottom = pixelColor(art, column, row * 2 + 1, look);
 			if (top && bottom) text(frame, cx, cy, '▀', { fg: paint(top), bg: paint(bottom) });
-			else if (top) text(frame, cx, cy, '▀', { fg: paint(top) });
-			else if (bottom) text(frame, cx, cy, '▄', { fg: paint(bottom) });
+			else if (top) text(frame, cx, cy, '▀', { fg: paint(top), ...(bg ? { bg: paint(bg) } : {}) });
+			else if (bottom) text(frame, cx, cy, '▄', { fg: paint(bottom), ...(bg ? { bg: paint(bg) } : {}) });
 		}
 	}
 };

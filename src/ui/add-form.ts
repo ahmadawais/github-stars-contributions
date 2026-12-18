@@ -553,7 +553,15 @@ export const addFormApp = (options: AddFormOptions) => {
 			values.visibility === 'private' ? 'private' : values.visibility === 'keep' ? 'visibility kept' : 'public';
 		const status = `${mode} ${g.dot} ${vis}`;
 		if (tall) {
-			drawStar(frame, 2, 0, STAR_SMALL, frame.time < 900 ? starLook(frame.time, 0, 800) : STAR_DONE, depth);
+			drawStar(
+				frame,
+				2,
+				0,
+				STAR_SMALL,
+				frame.time < 900 ? starLook(frame.time, 0, 800) : STAR_DONE,
+				depth,
+				GH.canvas
+			);
 			if (frame.time < 900) frame.animate();
 			const x = 2 + STAR_SMALL.columns + 3;
 			text(frame, x, 2, 'GitHub Stars', { fg: GH.muted });
@@ -693,7 +701,7 @@ export const addFormApp = (options: AddFormOptions) => {
 		let y = inner.y + 1;
 		if (withArt) {
 			const sx = inner.x + Math.floor((inner.columns - STAR_SMALL.columns) / 2);
-			drawStar(frame, sx, y, STAR_SMALL, since < 700 ? starLook(since, 0, 600) : STAR_DONE, depth);
+			drawStar(frame, sx, y, STAR_SMALL, since < 700 ? starLook(since, 0, 600) : STAR_DONE, depth, GH.overlay);
 			// A ring of sparkles bursts out of the star.
 			if (since < 900) {
 				const p = since / 900;
@@ -786,6 +794,8 @@ export const addFormApp = (options: AddFormOptions) => {
 
 		drawFooter(frame);
 		drawConfirm(frame);
+		// The field's cursor would blink on top of the saving and done overlays.
+		if (state.phase === 'saving' || state.phase === 'done') frame.cursor = null;
 
 		if (state.phase === 'saving') {
 			const spin = g.spinner[Math.floor(frame.time / 110) % g.spinner.length];
