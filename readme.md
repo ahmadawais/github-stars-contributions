@@ -25,8 +25,8 @@ Log your GitHub Stars Contributions from the command line.
 - 🗃️ List your contributions (or print them as JSON)
 - 🔭 Browse them full screen: filter, switch type, open details and URLs from the keyboard
 - 📊 See your year in review with `gsc stats`
-- ✨ A GitHub Stars intro, star bursts and star showers (only in an interactive terminal, off with `--no-animation`)
-- 🤯 Autocomplete search with type and filter function
+- ✨ A full-screen terminal UI with the GitHub Stars logo, star bursts and star showers (only in an interactive terminal, off with `--no-animation`)
+- 🔎 Filter your list by title, type, date, URL, or client ID
 - 🤯 Adding YouTube? `gsc` CLI can fetch title, date, and description for you
 - 👨‍🏫 [Awais][t] taught and created this CLI project in his [NodeCLI.com][n] automation course
 
@@ -69,46 +69,17 @@ gsc a
 gsc
 ```
 
-```
-        ▀▀
-     ▄▄▀▀▀▀▄
-  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀   GitHub Stars
-    ▀▀▀▀▀▀▀▀▀▀     Add contribution
-     ▀▀▀▀▀▀▀▀
-     ▀▀▀▀▀▀▀▀      client:talk:terminal-uis · updates by client ID · public
-     ▀      ▀
-
-   Type         ‹ 🎤 SPEAKING ›                            ╭ ★ Preview ───────────────────────────╮
-                                                           │ 🎤 SPEAKING               2026-11-12 │
-   URL          https://example.com/talks/terminal-uis-th  │ Terminal UIs that measure text in    │
-                at-measure-text-in-columns                 │ columns                              │
-                                                           │ public                               │
-   Date         2026-11-12                                 │                                      │
-                                                           │ How a full-screen form, a live       │
-   Title        Terminal UIs that measure text in columns  │ preview and a star burst fit any     │
-                                                           │ terminal, from 60 to 140 columns.    │
- › Description  How a full-screen form, a live preview     │ Wide characters like 漢字 and emoji  │
-                and a star burst fit any terminal, from    │ take two columns, so every box       │
-                60 to 140 columns.                         │ measures them.                       │
-                Wide characters like 漢字 and emoji take   │                                      │
-                two columns, so every box measures them.   │ https://example.com/talks/terminal-u │
-                                                           │ is-that-measure-text-in-columns      │
-   Visibility   ‹ Public ›                                 │ client:talk:terminal-uis             │
-                                                           ╰──────────────────────────────────────╯
-   Client ID    talk:terminal-uis
-
-
-
-
-
- enter new line · tab next field · ctrl+s submit · esc cancel                       ready to submit
-```
+![gsc add: a full-screen form with a live preview](https://raw.githubusercontent.com/ahmadawais/github-stars-contributions/main/assets/screenshots/add.png)
 
 The fields are Type, URL (required by the API), Date, Title, Description, Visibility, and an optional Client ID. Flags fill them in, so `gsc add -t SPEAKING -u https://…` opens with those set. Leaving the URL field reads the page and fills an empty title and description (and the date, if you have not changed it). The description can span several lines.
 
 **Form keys:** `tab`/`shift+tab` or `↑`/`↓` move between fields, `enter` goes to the next field (in Description it starts a new line), `←`/`→` or `space` change Type and Visibility, `ctrl+s` submits, `esc` or `ctrl+c` cancels.
 
-Problems show under each field once you leave it, and `ctrl+s` jumps to the first one. Then you confirm, the contribution is saved, and a star burst plays before the terminal comes back with a one-line summary. The preview sits beside the form from 100 columns and under it on narrower terminals. Under 60 columns the labels get shorter.
+Problems show under each field once you leave it, and `ctrl+s` jumps to the first one. Then you confirm, the contribution is saved, and a star burst plays before the terminal comes back with a one-line summary.
+
+The preview sits beside the form from 100 columns and under it on narrower terminals. Under 60 columns the labels get shorter.
+
+![gsc add: the star burst after a contribution is saved](https://raw.githubusercontent.com/ahmadawais/github-stars-contributions/main/assets/screenshots/add-done.png)
 
 Without the full-screen UI (`--no-animation`, `CI`, a pipe, and so on) `gsc add` asks the same questions one at a time, as it always has.
 
@@ -136,17 +107,25 @@ gsc batch contributions.json             # send
 cat contributions.json | gsc batch -     # read from stdin
 ```
 
+![gsc batch: a row per item, a progress bar, and a star shower](https://raw.githubusercontent.com/ahmadawais/github-stars-contributions/main/assets/screenshots/batch.png)
+
 ### List Contributions
 
 #### 💬 Interactive Mode (Default)
 
-Show all your contributions:
+Browse all your contributions full screen:
 
 ```sh
 gsc list
 # OR
 gsc l
 ```
+
+![gsc list: a full-screen browser with counts per type and a sparkline](https://raw.githubusercontent.com/ahmadawais/github-stars-contributions/main/assets/screenshots/list.png)
+
+Press `enter` for the details of a contribution, and `o` to open its URL:
+
+![gsc list: the details of one contribution](https://raw.githubusercontent.com/ahmadawais/github-stars-contributions/main/assets/screenshots/list-details.png)
 
 #### 🤖 Non-Interactive Mode (Automation)
 
@@ -166,6 +145,8 @@ gsc stats -x           # plain text
 gsc stats --json       # JSON, for scripting
 ```
 
+![gsc stats: your year in review](https://raw.githubusercontent.com/ahmadawais/github-stars-contributions/main/assets/screenshots/stats.png)
+
 ### ✨ Animations and the Terminal UI
 
 The interactive UI is built with [tui](https://github.com/vercel-labs/tui). In a terminal you get:
@@ -175,21 +156,6 @@ The interactive UI is built with [tui](https://github.com/vercel-labs/tui). In a
 - **`gsc list`**: a full-screen browser with a per-month sparkline, counts per type, type badges, and a 🔒 for private contributions.
 - **`gsc batch`**: a live progress view with a row per item (a spinning star that turns into ✔ or ✖), a progress bar and an ETA, then a star shower when everything saved.
 - **`gsc stats`**: a year-in-review panel whose bars grow and numbers count up, with the logo in its corner on wide terminals.
-
-```
-  ▄▖▘▗ ▖▖  ▌   ▄▖▗            ✦
-  ▌ ▌▜▘▙▌▌▌▛▌  ▚ ▜▘▀▌▛▘▛▘   ★
-  ▙▌▌▐▖▌▌▙▌▙▌  ▄▌▐▖█▌▌ ▄▌ ·
-
-  Contributions CLI · by Ahmad Awais
-
-✔ Saved 7 of 7 in 1.8s  ████████████████████████ 100% 7/7
-  ✔ #1   PUT /talk:some-conf    Node.js CLIs at Some Conf (cmx…)
-  ✔ #2   POST                   My Blog Post (cmx…)
-
-  ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦
-  ✔ All 7 saved to your GitHub Stars profile!
-```
 
 **List browser keys:** `↑`/`↓` or `j`/`k` move, `/` filters (by title, type, date, URL, or client ID), `tab`/`shift+tab` or `←`/`→` switch type, `enter` opens details, `o` opens the URL in your browser, `q` or `esc` quits.
 
@@ -319,6 +285,7 @@ gsc add -t BLOGPOST -T "My Better Title" -D "Description here" -d 2025-11-22 -u 
 - `gsc remove` was removed in v4 because the REST API has no delete method. Delete contributions from the [GitHub Stars website](https://stars.github.com/) instead.
 - v4.1 requires `--url` in non-interactive mode, since the API rejects contributions without one.
 - v4.1 replaces `VIDEO_PODCAST` with `VIDEO` and `PODCAST`, and drops `FORUM` (use `OTHER`).
+- v5 replaces the one-question-at-a-time prompts with full-screen screens in a terminal. Scripts are not affected: with `-x`, `--json`, a pipe, or `CI`, the output is the same as in v4.1. Use `--no-animation` to get the v4 prompts back.
 
 ---
 
@@ -450,22 +417,7 @@ gsc s [options]
 | `--no-animation` | Disable the animated reveal (or set `GSC_NO_ANIMATION=1`) | No |
 | `-h, --help` | Display help | No |
 
-```
-╭ ★ GitHub Stars · 2026 in review ──────────────────────────────╮
-│                                                               │
-│  68 contributions in 2026 · 197 all time · 1 private          │
-│                                                               │
-│  Busiest month   Mar (12)                                     │
-│                                                               │
-│  By type in 2026                                              │
-│    📦 OPEN_SOURCE_PROJECT   37  ████████████████████          │
-│    📺 VIDEO                 10  █████                         │
-│    🎤 SPEAKING              8   ████                          │
-│                                                               │
-│  Per month in 2026  ▄▆█▅▅▃▂▃▂▅▅▅  Jan–Dec                     │
-│                                                               │
-╰───────────────────────────────────────────────────────────────╯
-```
+The [screenshot above](#year-in-review) shows the panel in a terminal.
 
 <br>
 
