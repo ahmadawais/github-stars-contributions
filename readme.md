@@ -59,9 +59,7 @@ The CLI supports both **interactive** (default) and **non-interactive** modes fo
 
 #### 💬 Interactive Mode (Default)
 
-Run `gsc add` (or just `gsc`) and answer the prompts:
-
-![ADD](https://user-images.githubusercontent.com/960133/135862046-6b9f990b-86d4-4c8a-af00-230c86691cf7.gif)
+Run `gsc add` (or just `gsc`). In a terminal it opens a full-screen form with every field at once and a live preview of the contribution beside it:
 
 ```sh
 gsc add
@@ -71,13 +69,48 @@ gsc a
 gsc
 ```
 
-You'll be asked:
-- Contribution Type
-- URL (required by the API)
-- Date
-- Title
-- Description
-- Private? (default: public)
+```
+        ▀▀
+     ▄▄▀▀▀▀▄
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀   GitHub Stars
+    ▀▀▀▀▀▀▀▀▀▀     Add contribution
+     ▀▀▀▀▀▀▀▀
+     ▀▀▀▀▀▀▀▀      client:talk:terminal-uis · updates by client ID · public
+     ▀      ▀
+
+   Type         ‹ 🎤 SPEAKING ›                            ╭ ★ Preview ───────────────────────────╮
+                                                           │ 🎤 SPEAKING               2026-11-12 │
+   URL          https://example.com/talks/terminal-uis-th  │ Terminal UIs that measure text in    │
+                at-measure-text-in-columns                 │ columns                              │
+                                                           │ public                               │
+   Date         2026-11-12                                 │                                      │
+                                                           │ How a full-screen form, a live       │
+   Title        Terminal UIs that measure text in columns  │ preview and a star burst fit any     │
+                                                           │ terminal, from 60 to 140 columns.    │
+ › Description  How a full-screen form, a live preview     │ Wide characters like 漢字 and emoji  │
+                and a star burst fit any terminal, from    │ take two columns, so every box       │
+                60 to 140 columns.                         │ measures them.                       │
+                Wide characters like 漢字 and emoji take   │                                      │
+                two columns, so every box measures them.   │ https://example.com/talks/terminal-u │
+                                                           │ is-that-measure-text-in-columns      │
+   Visibility   ‹ Public ›                                 │ client:talk:terminal-uis             │
+                                                           ╰──────────────────────────────────────╯
+   Client ID    talk:terminal-uis
+
+
+
+
+
+ enter new line · tab next field · ctrl+s submit · esc cancel                       ready to submit
+```
+
+The fields are Type, URL (required by the API), Date, Title, Description, Visibility, and an optional Client ID. Flags fill them in, so `gsc add -t SPEAKING -u https://…` opens with those set. Leaving the URL field reads the page and fills an empty title and description (and the date, if you have not changed it). The description can span several lines.
+
+**Form keys:** `tab`/`shift+tab` or `↑`/`↓` move between fields, `enter` goes to the next field (in Description it starts a new line), `←`/`→` or `space` change Type and Visibility, `ctrl+s` submits, `esc` or `ctrl+c` cancels.
+
+Problems show under each field once you leave it, and `ctrl+s` jumps to the first one. Then you confirm, the contribution is saved, and a star burst plays before the terminal comes back with a one-line summary. The preview sits beside the form from 100 columns and under it on narrower terminals. Under 60 columns the labels get shorter.
+
+Without the full-screen UI (`--no-animation`, `CI`, a pipe, and so on) `gsc add` asks the same questions one at a time, as it always has.
 
 #### 🤖 Non-Interactive Mode (Automation)
 
@@ -137,11 +170,11 @@ gsc stats --json       # JSON, for scripting
 
 The interactive UI is built with [tui](https://github.com/vercel-labs/tui). In a terminal you get:
 
-- **Intro**: the GitHub Stars wordmark sweeps in with a shimmer in GitHub colours, a star twinkles in next to it, and the tagline types itself out. It takes one second, any key skips it, and `gsc list` fetches your contributions while it plays.
-- **`gsc add`**: numbered steps (`[1/6]`…`[6/6]`), a preview card of the contribution before you submit, and a star burst when it is saved.
+- **Intro**: the GitHub Stars wordmark sweeps in with a shimmer in GitHub colours, the GitHub Stars logo (gold star, amber fill, Octocat) draws itself in next to it, and the tagline types itself out. It takes one second, any key skips it, and `gsc list` fetches your contributions while it plays. The logo is drawn in half blocks, in truecolor or 256 colours, with a plain ★ on other terminals.
+- **`gsc add`**: a full-screen form with a live preview card, inline validation, a confirm step, and the logo with a star burst when it is saved (see [Interactive Mode](#-interactive-mode-default)).
 - **`gsc list`**: a full-screen browser with a per-month sparkline, counts per type, type badges, and a 🔒 for private contributions.
 - **`gsc batch`**: a live progress view with a row per item (a spinning star that turns into ✔ or ✖), a progress bar and an ETA, then a star shower when everything saved.
-- **`gsc stats`**: a year-in-review panel whose bars grow and numbers count up.
+- **`gsc stats`**: a year-in-review panel whose bars grow and numbers count up, with the logo in its corner on wide terminals.
 
 ```
   ▄▖▘▗ ▖▖  ▌   ▄▖▗            ✦
@@ -166,7 +199,7 @@ The interactive UI is built with [tui](https://github.com/vercel-labs/tui). In a
 - `--no-animation`, or `GSC_NO_ANIMATION=1`
 - `CI` set, `NO_COLOR` set, or `TERM=dumb`
 
-In those cases the output is exactly what earlier versions printed, so scripts keep working. Animations never delay the real work, and the cursor and terminal are restored on Ctrl+C or an error. Set `GSC_ASCII=1` to draw without Unicode (terminals without it get this automatically), and narrow terminals (under 60 columns) get a compact layout.
+In those cases the output is exactly what earlier versions printed, so scripts keep working. Animations never delay the real work, and the cursor and terminal are restored on Ctrl+C or an error. Set `GSC_ASCII=1` to draw without Unicode (terminals without it get this automatically), and narrow terminals (under 60 columns) get a compact layout. Every box wraps its text to the terminal by display width, so wide characters such as 漢字 and emoji never push a border out of line.
 
 <br>
 

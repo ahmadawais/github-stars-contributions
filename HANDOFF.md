@@ -1,12 +1,12 @@
 # Handoff: PR #5 (`feat/tui-stars-animations`)
 
-Work in progress, handed off mid-task. Read this before you continue.
+All three requests are done. The notes below stay for whoever works on this branch next.
 
 ## Requests on this PR
 
 1. Replace @clack/prompts + ora with vercel-labs/tui (`tui` on npm); add GitHub Stars animations. **Done.**
 2. Draw the GitHub Stars logo (gold star, amber fill, Octocat) as terminal art in the intro, burst and stats header. **Done.**
-3. Redesign interactive `gsc add` as a full-screen alt-screen form, and fix wrapping/border bugs in the other screens. **In progress.**
+3. Redesign interactive `gsc add` as a full-screen alt-screen form, and fix wrapping/border bugs in the other screens. **Done.**
 
 ## Done
 
@@ -22,52 +22,18 @@ Work in progress, handed off mid-task. Read this before you continue.
   - `src/ui/star.ts` draws and animates the art: outline, fill sweep, Octocat fade, shine. It picks truecolor, a 256-colour mapping, or a plain ★ fallback.
 - Plain modes were checked byte for byte against a `main` build. Only `--help` differs, because of the new flag.
 
-## In progress: full-screen `gsc add` form
+## Done: full-screen `gsc add` form and the wrapping pass
 
-`src/ui/add-form.ts` is **written and typechecks, but it is not wired into `src/commands/add.ts` and has no tests yet.** It contains:
-
-- `addFormApp(options)`, which returns `{ app, state }` for `createTestApp`.
-- `runAddForm(options)`, which runs on the alt screen.
-- Custom `Choice` primitive (`definePrimitive`) for Type and Visibility (←/→/space).
-- Text fields are tui `Textarea`s. Single-line fields use `submitShortcut: 'enter'` and have newlines stripped. Description uses `mod+enter`, so Enter adds a newline and Tab leaves the field.
-- Unfocused fields redraw their start, with `…` when cut. A label shows "N lines" when a field overflows.
-- Tab, shift+tab and ↑/↓ move between fields. These were probed: tui consumes Tab for focus, and a single-line Textarea passes ↑/↓ on to the app. Enter goes to the next field, ctrl+s submits, esc and ctrl+c cancel.
-- Validation: `validateForm()`. Errors show under a field once it has been touched or after a submit attempt.
-- Metadata fetch runs when the URL field loses focus. It fills title and description only if empty, and the date only if untouched, with a spinner row.
-- Flow: confirm `Dialog`, then a saving overlay, then a done overlay with the star art and a burst. It auto-closes after about 2.4 s or on any key, then `onExit`.
-- Layout: a preview card on the right at ≥100 columns, below the form under 100. Under 60 columns: compact labels and no art. The header has a 7-row star art only when the terminal is ≥32 rows and has colour.
-- `drawPreviewCard`, `clampLines` and `previewHeight` handle tui-native card drawing, with everything wrapped or truncated by display width.
-
-### Left to do for the form
-
-1. Wire it into `src/commands/add.ts`, rich path only (`rich === true`):
-   - Call `await showIntro(true)`.
-   - Call `await restClient()` before opening the form, so a missing-token prompt happens inline, not on the alt screen.
-   - Build `initial` from the flags. `-p` → private, `-P` → public, `-c` → `clientId` with visibility `keep` by default.
-   - `-t VIDEO_PODCAST` → `types: ['VIDEO','PODCAST']`, `typeNote` explaining the split, and `type: ''`. A valid `-t` preselects the type.
-   - In `submit`, do the existing PUT/POST logic and return `{ verb, message }`. Use the same `message` string as today, e.g. `✓ Added contribution! ID: …`.
-   - After the form exits: `done` → print a single summary line (`console.log(chalk.green(message))`). `cancelled` → `ui.cancel('Operation cancelled.')` and exit 0. `error` → rethrow, so the 401 re-login flow in `utils/errors.ts` still runs after the terminal is restored.
-   - Keep the non-rich prompt flow exactly as it is (it is the byte-identical path).
-2. Remove the now-unused `showCard` / `src/ui/card.ts` / `src/__tests__/ui/card.test.ts`, or keep them if still used.
-3. Tests (`createTestApp`), as requested:
-   - Render the form at 60, 100 and 140 columns with a long title and a long description.
-   - Assert no screen line is wider than the terminal, using `widthOf`.
-   - Assert the preview box's right border sits at the same column on every row.
-   - Cover field navigation: tab, shift+tab, ↑/↓, Enter.
-   - Cover Textarea editing in Description: insert, Enter newline, backspace across lines.
-   - Cover ctrl+s with invalid values (focuses the first invalid field), then confirm (y), saving, done, and `onExit`. Also esc/ctrl+c cancel, metadata fill-if-empty, and the VIDEO_PODCAST restriction.
-   - Writes stay mocked: pass a fake `submit`.
-4. Same quality bar for the other screens. Every box must wrap content to its inner width, using display width:
-   - The list details `Dialog` in `src/ui/list-browser.ts`. It wraps the description, but check title and field rows at narrow widths.
-   - The stats panel in `src/ui/stats-view.ts`. Rows are truncated to the inner width; add a right-border alignment test.
-   - Batch rows in `src/ui/batch-progress.ts`.
-   - The non-rich `note()` box in `src/ui/prompts.ts` (the "Description preview" in the plain prompt flow). It does not wrap long text, as in clack 0.7. Wrap it to `process.stdout.columns - 6` only when stdout has columns, so piped output stays byte-identical.
-5. Update readme.md (add screen ASCII snapshots, keys) and the "Unreleased" changelog entry. Mention the logo art and the add form.
-6. Report ASCII snapshots of the add screen at 100 and 140 columns to the user.
+- `src/ui/add-form.ts` is wired into `src/commands/add.ts` (rich path only, `addWithForm`). The token is asked for before the form opens. `cancelled` exits 0 with the clack cancel line, `error` is rethrown after the terminal is restored (the 401 flow still runs), `done` prints one summary line.
+- `formStart()` builds the form from the flags: `-p`/`-P`/`-c` visibility, `VIDEO_PODCAST` → VIDEO or PODCAST with a note, an invalid `-t` → empty Type with the reason as the note. A URL from the flags is read straight away.
+- Fixes found while testing: focus callbacks now redraw (the pointer and errors lagged one key), → from an empty Type picks the first type, entering a filled field puts the cursor after its text, and the footer status is hidden while saving and on the done screen.
+- `showCard`, `src/ui/card.ts` and its test are gone.
+- Wrapping pass: list details, stats panel (bars shrink to the panel, rows stop before the corner logo), batch rows (target column narrows) and the plain `note()` (wraps only when stdout has columns). `clampLines` lives in `src/ui/fit.ts`. Tests share `src/__tests__/ui/boxes.ts`, which checks that every rounded box's borders line up.
+- The plain spinner colours ✔/✖ whenever chalk has colour, as ora did. Non-interactive add, list and batch output matches a `main` build byte for byte under `FORCE_COLOR=1`, `FORCE_COLOR=0`, `NO_COLOR=1` and the default.
 
 ## Test status
 
-At the time of handoff: `pnpm test` reports 235/235 passing, `npx tsc --noEmit` is clean and `pnpm build` passes. `add-form.ts` has no tests yet.
+`pnpm test` reports 284/284 passing, `npx tsc --noEmit` is clean and `pnpm build` passes. `vitest.config.ts` pins `TERM=xterm-256color`, so Unicode detection in tests does not depend on the shell (with `TERM=linux` nine prompt tests used to fail).
 
 ## Commands
 
