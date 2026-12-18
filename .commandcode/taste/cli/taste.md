@@ -4,7 +4,8 @@
 - Use tsup as the build tool for CLI projects. Confidence: 0.95
 - Use vitest for testing CLI projects. Confidence: 0.95
 - Use commander for CLI command handling. Confidence: 0.95
-- Use clack for interactive user input in CLI projects. Confidence: 0.95
+- Interactive commands open a full-screen terminal UI (alt screen, live preview, inline validation); non-interactive output (-x, --json, pipes, CI) stays byte-identical and script-safe. Confidence: 0.85
+- Do not name the terminal UI library in user-facing docs (README, changelog, release notes). Confidence: 0.80
 - Use npm link to test CLI tools locally. Confidence: 0.95
 - Check for existing CLI name conflicts before running npm link. Confidence: 0.95
 - Organize CLI commands in a dedicated commands folder with each module separated. Confidence: 0.95
@@ -16,4 +17,10 @@
 - Use custom image-based section headings in README files with format [![emoji](image-url)][repo]. Confidence: 0.70
 - Running a CLI with no arguments should launch the primary/default command (e.g. interactive add flow) instead of printing help; help stays available via --help. Confidence: 0.90
 - For releases with breaking changes, always update BOTH the changelog and the README together: README gets migration guidance (usage example for the legacy/deprecated path, its removal/sunset date, and the new default), and the changelog entry must cover every change — including late follow-up fixes, not just the headline feature. Confidence: 0.85
-- Write commit subjects as emoji + uppercase type prefix (e.g. `📖 DOC: ...`, `🚀 RELEASE: ...`), with a bulleted body detailing each change. Confidence: 0.65
+- Write commits as Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`); Emoji-log was used up to 5.0.0. Confidence: 0.90
+- Show real terminal screenshots (captured from the actual CLI with mocked API data) in the README for each interactive screen, not ASCII snapshots. Confidence: 0.85
+- Changelog and release notes: keep the shields.io badge images as section headers, write entries as plain list items (no blockquotes, no trailing <br>), and no emoji in entry text. Confidence: 0.90
+- Keep docs free of ads: one plain mention of NodeCLI.com at most, no banners, sponsor blocks, or duplicate course mentions. Confidence: 0.90
+- README feature lists are short one-liners in workflow order with no duplicates. Confidence: 0.85
+- Social handles are MrAhmadAwais on X and LinkedIn; say X, not Twitter, and link https://x.com/MrAhmadAwais. Confidence: 0.95
+- The README Connect section is a single line of badges. Confidence: 0.80
