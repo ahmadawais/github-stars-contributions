@@ -17,7 +17,7 @@ Log your GitHub Stars Contributions from the command line.
 
 # CLI: github-stars-contributions `gsc`
 
-> 👨‍🏫 [Awais][t] taught and created this CLI project in his [NodeCLI.com][n] automation course
+> [Ahmad Awais][t] taught and created this CLI project in his [NodeCLI.com][n] automation course
 
 - 📦 Add a contribution of any type, public or private
 - 🔁 Update a contribution with your own stable client ID
