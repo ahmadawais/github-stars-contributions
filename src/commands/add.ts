@@ -5,67 +5,90 @@ import { restClient } from '../utils/client.js';
 import { getISODate } from '../utils/date.js';
 import { fetchMetadata } from '../utils/fetch-metadata.js';
 import { banner } from '../utils/banner.js';
-import type { AddOptions, Contribution, ContributionType } from '../types.js';
+import {
+	buildPayload,
+	checkType,
+	checkUrl,
+	CLIENT_ID_RULES,
+	isValidClientId,
+	recordsFrom,
+	toApiDate
+} from '../utils/contribution.js';
+import { CONTRIBUTION_TYPES } from '../types.js';
+import type { AddOptions, ContributionType } from '../types.js';
 
-const CONTRIBUTION_TYPES: ContributionType[] = [
-	'OTHER',
-	'FORUM',
-	'SPEAKING',
-	'BLOGPOST',
-	'HACKATHON',
-	'VIDEO_PODCAST',
-	'ARTICLE_PUBLICATION',
-	'EVENT_ORGANIZATION',
-	'OPEN_SOURCE_PROJECT'
-];
+const fail = (message: string): never => {
+	console.error(chalk.red(`Error: ${message}`));
+	process.exit(1);
+};
+
+const cancelled = (): never => {
+	clack.cancel('Operation cancelled.');
+	process.exit(0);
+};
+
+const guard = <T>(value: T | symbol): T => {
+	if (clack.isCancel(value)) cancelled();
+	return value as T;
+};
 
 export const add = async (options: AddOptions) => {
 	const isInteractive = options.interactive !== false;
 
+	if (options.private && options.public) {
+		fail('Use either --private or --public, not both');
+	}
+
+	if (options.clientId !== undefined && !isValidClientId(options.clientId)) {
+		fail(`--client-id must be ${CLIENT_ID_RULES}`);
+	}
+
+	// undefined = do not send `private` (new: public, update: keep current visibility).
+	let isPrivate: boolean | undefined = options.private ? true : options.public ? false : undefined;
+
+	let type: ContributionType;
+	let url: string;
+	let date: string;
+	let title: string;
+	let description: string;
+
 	if (isInteractive) {
 		banner();
 		clack.intro(chalk.hex('#36BB09')('ADD CONTRIBUTION'));
-		clack.log.info(
-			'Help us understand the community contributions you have made over the past 12 months.'
-		);
-	}
+		clack.log.info('Help us understand the community contributions you have made over the past 12 months.');
 
-	let type = options.type as ContributionType;
-	let url = options.url;
-	let date = options.date;
-	let title = options.title;
-	let description = options.description;
+		const given = options.type ? checkType(options.type) : undefined;
 
-	if (isInteractive) {
-		const typeInput = await clack.select({
-			message: 'Select contribution type',
-			options: CONTRIBUTION_TYPES.map((t) => ({ value: t, label: t }))
-		});
-
-		if (clack.isCancel(typeInput)) {
-			clack.cancel('Operation cancelled.');
-			process.exit(0);
+		if (options.type?.trim().toUpperCase() === 'VIDEO_PODCAST') {
+			// Deprecated alias: the API split it into VIDEO and PODCAST.
+			type = guard(
+				await clack.select({
+					message: 'VIDEO_PODCAST was split. Is this a VIDEO or a PODCAST?',
+					options: [
+						{ value: 'VIDEO' as ContributionType, label: 'VIDEO' },
+						{ value: 'PODCAST' as ContributionType, label: 'PODCAST' }
+					]
+				})
+			);
+		} else {
+			if (given && !given.ok) clack.log.warn(given.error);
+			type = guard(
+				await clack.select({
+					message: 'Select contribution type',
+					initialValue: given?.ok ? given.type : undefined,
+					options: CONTRIBUTION_TYPES.map(t => ({ value: t, label: t }))
+				})
+			);
 		}
 
-		type = typeInput as ContributionType;
-
-		const urlInput = await clack.text({
-			message: 'Enter URL (optional)',
-			placeholder: 'https://...',
-			defaultValue: '',
-			validate: (value) => {
-				if (value && !value.startsWith('http')) {
-					return 'URL must start with http:// or https://';
-				}
-			}
-		});
-
-		if (clack.isCancel(urlInput)) {
-			clack.cancel('Operation cancelled.');
-			process.exit(0);
-		}
-
-		url = urlInput as string;
+		url = guard(
+			await clack.text({
+				message: 'Enter URL',
+				placeholder: 'https://...',
+				initialValue: options.url ?? '',
+				validate: value => checkUrl(value)
+			})
+		).trim();
 
 		let metadata = { title: '', description: '', date: '' };
 		if (url) {
@@ -74,37 +97,27 @@ export const add = async (options: AddOptions) => {
 			spinner.succeed('Metadata fetched!');
 		}
 
-		const dateInput = await clack.text({
-			message: 'Enter date (YYYY-MM-DD)',
-			initialValue: metadata.date || getISODate(),
-			validate: (value) => {
-				if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-					return 'Date must be in YYYY-MM-DD format';
+		date = guard(
+			await clack.text({
+				message: 'Enter date (YYYY-MM-DD)',
+				initialValue: metadata.date || options.date || getISODate(),
+				validate: value => {
+					if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !toApiDate(value)) {
+						return 'Date must be a real date in YYYY-MM-DD format';
+					}
 				}
-			}
-		});
+			})
+		);
 
-		if (clack.isCancel(dateInput)) {
-			clack.cancel('Operation cancelled.');
-			process.exit(0);
-		}
-
-		date = dateInput as string;
-
-		const titleInput = await clack.text({
-			message: 'Enter title',
-			initialValue: metadata.title,
-			validate: (value) => {
-				if (!value) return 'Title is required';
-			}
-		});
-
-		if (clack.isCancel(titleInput)) {
-			clack.cancel('Operation cancelled.');
-			process.exit(0);
-		}
-
-		title = titleInput as string;
+		title = guard(
+			await clack.text({
+				message: 'Enter title',
+				initialValue: options.title || metadata.title,
+				validate: value => {
+					if (!value || !value.trim()) return 'Title is required';
+				}
+			})
+		);
 
 		// Keep the description to the first paragraph: the text input is
 		// single-line, so that is what lands in the field.
@@ -114,94 +127,106 @@ export const add = async (options: AddOptions) => {
 			clack.note(descriptionPreview, 'Description preview');
 		}
 
-		const descriptionInput = await clack.text({
-			message: 'Enter description',
-			initialValue: descriptionPreview,
-			validate: (value) => {
-				if (!value) return 'Description is required';
+		description = guard(
+			await clack.text({
+				message: 'Enter description',
+				initialValue: options.description || descriptionPreview,
+				validate: value => {
+					if (!value || !value.trim()) return 'Description is required';
+				}
+			})
+		);
+
+		if (isPrivate === undefined) {
+			if (options.clientId) {
+				// Updating via client ID: default to keeping the current visibility.
+				const visibility = guard(
+					await clack.select({
+						message: 'Visibility',
+						initialValue: 'keep',
+						options: [
+							{ value: 'keep', label: 'Keep current', hint: 'public if this creates a new contribution' },
+							{ value: 'public', label: 'Public' },
+							{ value: 'private', label: 'Private', hint: 'hidden on your public profile' }
+						]
+					})
+				);
+				isPrivate = visibility === 'keep' ? undefined : visibility === 'private';
+			} else {
+				const makePrivate = guard(
+					await clack.confirm({
+						message: 'Make this contribution private? (hidden on your public profile)',
+						initialValue: false
+					})
+				);
+				isPrivate = makePrivate ? true : undefined;
 			}
-		});
-
-		if (clack.isCancel(descriptionInput)) {
-			clack.cancel('Operation cancelled.');
-			process.exit(0);
 		}
-
-		description = descriptionInput as string;
 
 		const shouldSubmit = await clack.confirm({
 			message: 'Submit this contribution?'
 		});
 
-		if (clack.isCancel(shouldSubmit) || !shouldSubmit) {
-			clack.cancel('Operation cancelled.');
-			process.exit(0);
-		}
+		if (clack.isCancel(shouldSubmit) || !shouldSubmit) cancelled();
 	} else {
-		if (!type || !title || !description || !date) {
-			console.error(
-				chalk.red(
-					'Error: --type, --title, --description, and --date are required in CLI mode'
-				)
-			);
-			process.exit(1);
+		if (!options.type || !options.title || !options.description || !options.date || !options.url) {
+			fail('--type, --title, --description, --date, and --url are required with --no-interactive');
 		}
 
-		if (!CONTRIBUTION_TYPES.includes(type)) {
-			console.error(
-				chalk.red(`Error: Invalid type. Must be one of: ${CONTRIBUTION_TYPES.join(', ')}`)
-			);
-			process.exit(1);
-		}
+		const checked = checkType(options.type);
+		if (!checked.ok) fail(checked.error);
+		type = (checked as { type: ContributionType }).type;
+
+		const urlError = checkUrl(options.url);
+		if (urlError) fail(urlError);
+		url = options.url!.trim();
+
+		if (!toApiDate(options.date)) fail(`Invalid date "${options.date}". Use YYYY-MM-DD`);
+		date = options.date!;
+		title = options.title!;
+		description = options.description!;
 	}
 
-	const payload = {
-		type,
-		title,
-		description,
-		url: url || undefined,
-		date: new Date(date!).toISOString()
-	};
-
-	const spinner = ora('Adding contribution...').start();
+	const payload = buildPayload({ type, title, description, url, date, private: isPrivate });
 
 	const api = await restClient();
+	const spinner = ora(options.clientId ? 'Saving contribution...' : 'Adding contribution...').start();
 
-	if (options.clientId) {
-		if (!/^[a-zA-Z0-9._:\-]{1,255}$/.test(options.clientId)) {
-			spinner.stop();
-			console.error(
-				chalk.red(
-					'Error: --client-id must be 1-255 characters using letters, numbers, periods, underscores, hyphens, or colons'
-				)
-			);
-			process.exit(1);
-		}
-
-		const contribution = await api.request<{ data: Contribution[] }>(
-			`/${encodeURIComponent(options.clientId)}`,
-			{ method: 'PUT', body: JSON.stringify(payload) }
-		);
-		spinner.succeed('Contribution added!');
-		const id = contribution.data?.[0]?.id ?? options.clientId;
-
-		if (isInteractive) {
-			clack.outro(chalk.green(`✓ Added contribution! ID: ${id}`));
+	let message: string;
+	try {
+		if (options.clientId) {
+			const response = await api.send<unknown>(`/${encodeURIComponent(options.clientId)}`, {
+				method: 'PUT',
+				body: JSON.stringify(payload)
+			});
+			const record = recordsFrom(response.data)[0];
+			const verb = response.status === 201 ? 'Created' : 'Updated';
+			spinner.succeed(`Contribution ${verb.toLowerCase()}!`);
+			message = `✓ ${verb} contribution! ID: ${record?.id ?? '?'} (client ID: ${options.clientId})`;
 		} else {
-			console.log(chalk.green(`✓ Added contribution! ID: ${id}`));
+			const response = await api.send<unknown>('', {
+				method: 'POST',
+				body: JSON.stringify({ data: [payload] })
+			});
+			const record = recordsFrom(response.data)[0];
+			spinner.succeed('Contribution added!');
+			message = `✓ Added contribution! ID: ${record?.id ?? '?'}`;
 		}
-		return;
+	} catch (error) {
+		spinner.fail('Could not save the contribution.');
+		throw error;
 	}
 
-	const created = await api.request<{ data: Contribution[] }>('', {
-		method: 'POST',
-		body: JSON.stringify({ data: [payload] })
-	});
-	spinner.succeed('Contribution added!');
+	if (payload.private) message += ' [private]';
 
 	if (isInteractive) {
-		clack.outro(chalk.green(`✓ Added contribution! ID: ${created.data?.[0]?.id ?? ''}`));
+		if (!options.clientId) {
+			clack.log.info(
+				chalk.dim('Tip: add with --client-id <id> to be able to update a contribution from the CLI later.')
+			);
+		}
+		clack.outro(chalk.green(message));
 	} else {
-		console.log(chalk.green(`✓ Added contribution! ID: ${created.data?.[0]?.id ?? ''}`));
+		console.log(chalk.green(message));
 	}
 };

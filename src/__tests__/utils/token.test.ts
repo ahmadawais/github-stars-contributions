@@ -43,3 +43,34 @@ describe('getToken utility', () => {
 		processExitSpy.mockRestore();
 	});
 });
+
+describe('token storage helpers', () => {
+	beforeEach(() => {
+		vi.restoreAllMocks();
+		vi.clearAllMocks();
+	});
+
+	it('clearToken removes only the stored token', async () => {
+		const { clearToken } = await import('../../utils/token.js');
+		clearToken();
+		expect(mockConfig.delete).toHaveBeenCalledWith('GitHubStarsContributionsToken');
+	});
+
+	it('hasToken reflects the stored value', async () => {
+		const { hasToken } = await import('../../utils/token.js');
+		mockConfig.get.mockReturnValueOnce('x');
+		expect(hasToken()).toBe(true);
+		mockConfig.get.mockReturnValueOnce(undefined);
+		expect(hasToken()).toBe(false);
+	});
+
+	it('promptForToken trims and stores the new token', async () => {
+		const { promptForToken } = await import('../../utils/token.js');
+		vi.spyOn(clack, 'isCancel').mockReturnValue(false);
+		vi.spyOn(clack, 'confirm').mockResolvedValue(false);
+		vi.spyOn(clack, 'password').mockResolvedValue('  fresh-token  ');
+
+		await expect(promptForToken()).resolves.toBe('fresh-token');
+		expect(mockConfig.set).toHaveBeenCalledWith('GitHubStarsContributionsToken', 'fresh-token');
+	});
+});
