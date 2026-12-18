@@ -23,6 +23,9 @@ Log your GitHub Stars Contributions from the command line.
 - 🔁 Update a contribution with your own stable client ID
 - 📚 Batch add many contributions from a JSON file
 - 🗃️ List your contributions (or print them as JSON)
+- 🔭 Browse them full screen: filter, switch type, open details and URLs from the keyboard
+- 📊 See your year in review with `gsc stats`
+- ✨ A GitHub Stars intro, star bursts and star showers (only in an interactive terminal, off with `--no-animation`)
 - 🤯 Autocomplete search with type and filter function
 - 🤯 Adding YouTube? `gsc` CLI can fetch title, date, and description for you
 - 👨‍🏫 [Awais][t] taught and created this CLI project in his [NodeCLI.com][n] automation course
@@ -121,6 +124,50 @@ gsc list -x
 gsc list --json
 ```
 
+### Year in Review
+
+```sh
+gsc stats              # this year, animated in a terminal
+gsc stats --year 2025  # another year
+gsc stats -x           # plain text
+gsc stats --json       # JSON, for scripting
+```
+
+### ✨ Animations and the Terminal UI
+
+The interactive UI is built with [tui](https://github.com/vercel-labs/tui). In a terminal you get:
+
+- **Intro**: the GitHub Stars wordmark sweeps in with a shimmer in GitHub colours, a star twinkles in next to it, and the tagline types itself out. It takes one second, any key skips it, and `gsc list` fetches your contributions while it plays.
+- **`gsc add`**: numbered steps (`[1/6]`…`[6/6]`), a preview card of the contribution before you submit, and a star burst when it is saved.
+- **`gsc list`**: a full-screen browser with a per-month sparkline, counts per type, type badges, and a 🔒 for private contributions.
+- **`gsc batch`**: a live progress view with a row per item (a spinning star that turns into ✔ or ✖), a progress bar and an ETA, then a star shower when everything saved.
+- **`gsc stats`**: a year-in-review panel whose bars grow and numbers count up.
+
+```
+  ▄▖▘▗ ▖▖  ▌   ▄▖▗            ✦
+  ▌ ▌▜▘▙▌▌▌▛▌  ▚ ▜▘▀▌▛▘▛▘   ★
+  ▙▌▌▐▖▌▌▙▌▙▌  ▄▌▐▖█▌▌ ▄▌ ·
+
+  Contributions CLI · by Ahmad Awais
+
+✔ Saved 7 of 7 in 1.8s  ████████████████████████ 100% 7/7
+  ✔ #1   PUT /talk:some-conf    Node.js CLIs at Some Conf (cmx…)
+  ✔ #2   POST                   My Blog Post (cmx…)
+
+  ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦ ★ ✦
+  ✔ All 7 saved to your GitHub Stars profile!
+```
+
+**List browser keys:** `↑`/`↓` or `j`/`k` move, `/` filters (by title, type, date, URL, or client ID), `tab`/`shift+tab` or `←`/`→` switch type, `enter` opens details, `o` opens the URL in your browser, `q` or `esc` quits.
+
+**When it is off.** Animations and the full-screen screens only run when both stdin and stdout are a terminal and the run is interactive. They never run with:
+
+- `--json`, `-x`/`--no-interactive`, or output piped to a file or another program
+- `--no-animation`, or `GSC_NO_ANIMATION=1`
+- `CI` set, `NO_COLOR` set, or `TERM=dumb`
+
+In those cases the output is exactly what earlier versions printed, so scripts keep working. Animations never delay the real work, and the cursor and terminal are restored on Ctrl+C or an error. Set `GSC_ASCII=1` to draw without Unicode (terminals without it get this automatically), and narrow terminals (under 60 columns) get a compact layout.
+
 <br>
 
 [![⚙️](https://raw.githubusercontent.com/ahmadawais/stuff/master/images/git/usage.png)][repo]
@@ -151,6 +198,7 @@ gsc <command> [options]
 | `add [options]` | `a` | Add a new contribution, or update one by its client ID (interactive by default) |
 | `batch [options] <file>` | `b` | Add many contributions from a JSON file |
 | `list [options]` | `l` | List your contributions (interactive by default) |
+| `stats [options]` | `s` | Your year in review: contributions by type, year, and month |
 | `login` | - | Save a new API token (replaces the stored one) |
 | `logout` | - | Remove the stored API token from this machine |
 | `help [command]` | - | Display help for command |
@@ -180,6 +228,7 @@ gsc a [options]
 | `-p, --private` | Make the contribution private (hidden on your public profile) | No |
 | `-P, --public` | Make the contribution public (to un-hide one when updating with `-c`) | No |
 | `-x, --no-interactive` | Disable interactive mode | No |
+| `--no-animation` | Disable animations and the rich terminal UI (or set `GSC_NO_ANIMATION=1`) | No |
 | `-h, --help` | Display help | No |
 
 **Contribution Types:**
@@ -256,6 +305,7 @@ gsc b <file> [options]
 |--------|-------------|----------|
 | `-n, --dry-run` | Validate and show what would be sent, without sending anything | No |
 | `-x, --no-interactive` | Disable the banner | No |
+| `--no-animation` | Disable animations and the progress view (or set `GSC_NO_ANIMATION=1`) | No |
 | `-h, --help` | Display help | No |
 
 **File format:** a JSON array (or `{ "data": [...] }`) of contributions:
@@ -327,9 +377,10 @@ gsc l [options]
 |--------|-------------|----------|
 | `-j, --json` | Print all contributions as JSON (every page), for scripting | No |
 | `-x, --no-interactive` | Disable interactive mode | No |
+| `--no-animation` | Disable animations and the full-screen browser (or set `GSC_NO_ANIMATION=1`) | No |
 | `-h, --help` | Display help | No |
 
-Each line shows the date, type, title, server ID, `[private]` for private contributions, and `client:<id>` for contributions you can update with `gsc add -c <id>`. Legacy types are marked with `*`.
+In a terminal, `gsc list` opens the full-screen browser (see [Animations and the Terminal UI](#-animations-and-the-terminal-ui)). Otherwise, each line shows the date, type, title, server ID, `[private]` for private contributions, and `client:<id>` for contributions you can update with `gsc add -c <id>`. Legacy types are marked with `*`.
 
 **Examples:**
 
@@ -342,6 +393,45 @@ gsc list -x
 
 # JSON, e.g. count private contributions
 gsc list --json | jq '[.[] | select(.private)] | length'
+```
+
+---
+
+### `stats` Command
+
+Your year in review: totals, the busiest month, the latest contribution, and counts by type, by year, and per month. It only reads (GET).
+
+**Usage:**
+```sh
+gsc stats [options]
+gsc s [options]
+```
+
+**Options:**
+
+| Option | Description | Required |
+|--------|-------------|----------|
+| `-y, --year <year>` | Year to review (default: this year) | No |
+| `-j, --json` | Print the stats as JSON, for scripting | No |
+| `-x, --no-interactive` | Disable interactive mode | No |
+| `--no-animation` | Disable the animated reveal (or set `GSC_NO_ANIMATION=1`) | No |
+| `-h, --help` | Display help | No |
+
+```
+╭ ★ GitHub Stars · 2026 in review ──────────────────────────────╮
+│                                                               │
+│  68 contributions in 2026 · 197 all time · 1 private          │
+│                                                               │
+│  Busiest month   Mar (12)                                     │
+│                                                               │
+│  By type in 2026                                              │
+│    📦 OPEN_SOURCE_PROJECT   37  ████████████████████          │
+│    📺 VIDEO                 10  █████                         │
+│    🎤 SPEAKING              8   ████                          │
+│                                                               │
+│  Per month in 2026  ▄▆█▅▅▃▂▃▂▅▅▅  Jan–Dec                     │
+│                                                               │
+╰───────────────────────────────────────────────────────────────╯
 ```
 
 <br>
