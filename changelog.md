@@ -28,6 +28,44 @@ I have released a video course to help you build <a href="https://NodeCLI.com/?u
 
 <br>
 
+### RELEASE: [4.1.0](https://github.com/ahmadawais/github-stars-contributions/compare/4.0.1...4.1.0)
+
+![📦 NEW:](https://img.shields.io/badge/-NEW-gray.svg?colorB=3778FF)
+
+> 📦 Batch Add - Added `gsc batch <file>` to add many contributions from a JSON file, with `--dry-run`, stdin (`-`), validation of every item before anything is sent, PUT for items with a `clientId`, POST in batches of up to 100 for the rest, and a per-item summary ([#4](https://github.com/ahmadawais/github-stars-contributions/pull/4)) <br>
+> 📦 Private Contributions - Added `--private` and `--public` to `gsc add` plus an interactive prompt (default public). Updates with `--client-id` keep the current visibility unless a flag is given <br>
+> 📦 New Types - Added `VIDEO` and `PODCAST`, matching the 9 types the API accepts now <br>
+> 📦 JSON List - Added `gsc list --json` to print every contribution as JSON for scripting <br>
+> 📦 Login and Logout - Added `gsc login` to replace the stored token and `gsc logout` to remove it <br>
+
+![👌 IMPROVE:](https://img.shields.io/badge/-IMPROVEMENT-gray.svg?colorB=39AA54)
+
+> 👌 List Details - `gsc list` shows each contribution's client ID and private status, marks legacy types with `*`, and prints a summary line <br>
+> 👌 Created or Updated - `gsc add --client-id` reports whether the PUT created (201) or updated (200) the contribution <br>
+> 👌 Token Errors - A `401` explains how to regenerate the token at stars.github.com/me/token and offers to save a new one <br>
+> 👌 Error Messages - API errors (400/401/403/500) print one clear line with exit code 1 instead of a stack trace <br>
+> 👌 Case-Insensitive Types - `-t video` works the same as `-t VIDEO` <br>
+
+![🐛 FIX:](https://img.shields.io/badge/-FIX-gray.svg?colorB=ff6347)
+
+> 🐛 Retired Types - `VIDEO_PODCAST` and `FORUM` are no longer offered, since the API rejects them with a 400. `-t VIDEO_PODCAST` asks you to pick VIDEO or PODCAST in interactive mode, and exits with a hint in non-interactive mode and in `gsc batch` <br>
+> 🐛 Required URL - The URL is now required and checked as `http(s)://`, since the API rejects a contribution without a `url` string <br>
+> 🐛 Bad Dates - Impossible dates like `2024-02-31` are rejected before sending <br>
+
+![📖 DOC:](https://img.shields.io/badge/-DOCS-gray.svg?colorB=978CD4)
+
+> 📖 README covers the new types, `--private`/`--public`, `gsc batch` and its file format, `list --json`, `login`/`logout`, the legacy-type note, and that only contributions created with a client ID can be updated through the API <br>
+
+![🤖 TEST:](https://img.shields.io/badge/-TESTS-gray.svg?colorB=ffa500)
+
+> 🤖 100 tests (was 26) with mocked fetch, including the exact request bodies from the API docs. Any unmocked fetch fails the test run, so tests never reach the live API <br>
+
+<br>
+
+[![hr](https://raw.githubusercontent.com/ahmadawais/stuff/master/images/git/hr.png)](/)
+
+<br>
+
 ### RELEASE: [4.0.1](https://github.com/ahmadawais/github-stars-contributions/compare/4.0.0...4.0.1)
 
 ![🐛 FIX:](https://img.shields.io/badge/-FIX-gray.svg?colorB=ff6347)
