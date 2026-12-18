@@ -2,15 +2,7 @@
 
 All notable changes in this project's [released versions](../../releases) are documented in this file.
 
-[![Follow @_AhmadAwais on X](https://img.shields.io/twitter/follow/_AhmadAwais.svg?style=social&label=Follow%20@_AhmadAwais)](https://twitter.com/_AhmadAwais/)
-
-<br>
-
-I have released a video course to help you build <a href="https://NodeCLI.com/?utm_source=FOSS" target="_blank">Node.js CLIs for Automation</a> →</p>
-
-<a href="https://NodeCLI.com/?utm_source=FOSS" target="_blank"><img src="https://raw.githubusercontent.com/ahmadawais/stuff/master/nodecli/featured.jpg" /><br>NodeCLI.com</a> →
-
-<br>
+Built by [Ahmad Awais](https://x.com/_AhmadAwais/), who teaches CLI automation at [NodeCLI.com](https://NodeCLI.com/?utm_source=FOSS).
 
 [![hr](https://raw.githubusercontent.com/ahmadawais/stuff/master/images/git/hr.png)](/)
 
