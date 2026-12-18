@@ -21,13 +21,12 @@ Log your GitHub Stars Contributions from the command line.
 
 - 📦 Add a contribution of any type, public or private
 - 🔁 Update a contribution with your own stable client ID
+- 🤯 Adding YouTube? `gsc` fetches the title, date, and description
 - 📚 Batch add many contributions from a JSON file
-- 🗃️ List your contributions (or print them as JSON)
-- 🔭 Browse them full screen: filter, switch type, open details and URLs from the keyboard
+- 🗃️ List your contributions, or print them as JSON
+- 🔭 Browse full screen: filter, switch type, open details and URLs
 - 📊 See your year in review with `gsc stats`
-- ✨ A full-screen terminal UI with the GitHub Stars logo, star bursts and star showers (only in an interactive terminal, off with `--no-animation`)
-- 🔎 Filter your list by title, type, date, URL, or client ID
-- 🤯 Adding YouTube? `gsc` CLI can fetch title, date, and description for you
+- ✨ GitHub Stars logo, star bursts and showers (off with `--no-animation`)
 
 <br>
 
